@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../services/api_service.dart';
 import 'models/product_model.dart';
 import 'widgets/products_header.dart';
 import 'widgets/business_info_bar.dart';
@@ -42,18 +41,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Future<void> _loadCategorias() async {
     try {
-      final data = await ApiService().listarCategorias(widget.negocioId);
-      setState(() {
-        _categories = data.map((cat) {
-          final productos = (cat['productos'] as List).map((p) => ProductModel(
-            emoji: p['emoji'] ?? '',
-            name: p['nombre'],
-            description: p['descripcion'] ?? '',
-            price: p['precio'],
-          )).toList();
-          return ProductCategoryModel(name: cat['nombre'], products: productos);
-        }).toList();
-      });
+      // TODO: cargar categorías desde Firestore
+      setState(() { _categories = []; });
     } catch (_) {
     } finally {
       setState(() => _loading = false);
@@ -73,7 +62,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Future<void> _handlePublish() async {
     setState(() => _publishing = true);
     try {
-      await ApiService().publicarNegocio(widget.negocioId);
+      // TODO: publicar negocio en Firestore
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -155,16 +144,12 @@ class _AddProductDialogState extends State<_AddProductDialog> {
 
   Future<void> _loadCats() async {
     try {
-      final data = await ApiService().listarCategorias(widget.negocioId);
-      setState(() {
-        _existingCats = data.map<Map<String, dynamic>>((c) => {'id': c['id'], 'nombre': c['nombre']}).toList();
-        if (_existingCats.isNotEmpty) _selectedCatId = _existingCats.first['id'];
-      });
+      // TODO: cargar categorías desde Firestore
+      setState(() { _existingCats = []; });
     } catch (_) {}
   }
 
   Future<void> _save() async {
-    final catName = _catController.text.trim();
     final prodName = _nameController.text.trim();
     final precio = _priceController.text.trim();
 
@@ -177,22 +162,7 @@ class _AddProductDialogState extends State<_AddProductDialog> {
 
     setState(() => _loading = true);
     try {
-      String catId;
-      if (catName.isNotEmpty) {
-        final cat = await ApiService().crearCategoria(negocioId: widget.negocioId, nombre: catName);
-        catId = cat['id'];
-      } else if (_selectedCatId != null) {
-        catId = _selectedCatId!;
-      } else {
-        final cat = await ApiService().crearCategoria(negocioId: widget.negocioId, nombre: 'General');
-        catId = cat['id'];
-      }
-      await ApiService().crearProducto(
-        categoriaId: catId,
-        nombre: prodName,
-        precio: precio,
-        emoji: _emojiController.text.trim().isEmpty ? null : _emojiController.text.trim(),
-      );
+      // TODO: guardar categoría y producto en Firestore
       if (mounted) Navigator.pop(context);
       widget.onSaved();
     } catch (e) {

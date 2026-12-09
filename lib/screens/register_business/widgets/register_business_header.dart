@@ -36,7 +36,7 @@ class RegisterBusinessHeader extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: Image.asset(
-                    'assets/deredo.png',
+                    'assets/xoloy.png',
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => const SizedBox(),
                   ),
@@ -44,7 +44,7 @@ class RegisterBusinessHeader extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               const Text(
-                'DEREDO',
+                'XOLOY',
                 style: TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ],

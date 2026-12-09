@@ -2,10 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import '../../../config/env.dart';
-import '../../../services/google_cloud_service.dart';
 import '../products/products_screen.dart';
-
-import 'package:geolocator/geolocator.dart';
 
 class BusinessAssistantChatScreen extends StatefulWidget {
   final String usuarioId;
@@ -35,7 +32,7 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
       model: 'gemini-2.5-flash',
       apiKey: Env.geminiApiKey,
       systemInstruction: Content.system(
-        'Eres un asistente amigable de la app DEREDO para ayudar a registrar un negocio local. '
+        'Eres un asistente amigable de la app Xoloy para ayudar a registrar un negocio local. '
         'Tu objetivo es recopilar 3 datos de forma conversacional y natural:\n'
         '1. Nombre del negocio\n'
         '2. Tipo de comercio (ej: Restaurante, Tienda, Servicios)\n'
@@ -50,7 +47,7 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
     
     // Add the initial bot greeting message visually
     setState(() {
-      _messages.add(_ChatMessage(text: '¡Hola! Soy tu asistente de DEREDO. Estoy aquí para ayudarte a registrar tu negocio de forma rápida. ¿Cómo se llama tu negocio?', isUser: false));
+      _messages.add(_ChatMessage(text: '¡Hola! Soy tu asistente de Xoloy. Estoy aquí para ayudarte a registrar tu negocio de forma rápida. ¿Cómo se llama tu negocio?', isUser: false));
     });
   }
 
@@ -108,34 +105,20 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
 
   Future<void> _createBusiness(Map<String, dynamic> data) async {
     try {
-      double? lat;
-      double? lng;
-      try {
-        final pos = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
-        lat = pos.latitude;
-        lng = pos.longitude;
-      } catch (_) {}
+      // TODO: guardar negocio en Firestore (incluir geolocalización)
+      const negocioId = 'temp-negocio-id';
 
-      final res = await GoogleCloudService().crearNegocio(
-        usuarioId: widget.usuarioId,
-        nombre: data['nombre'] ?? 'Negocio Sin Nombre',
-        tipo: data['tipo'] ?? 'Desconocido',
-        direccion: data['direccion'] ?? 'Dirección no proporcionada',
-        lat: lat,
-        lng: lng,
-      );
-      
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('¡Negocio registrado automáticamente con éxito!'), backgroundColor: Colors.green),
       );
-      
+
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (_) => ProductsScreen(
-            negocioId: res['id'],
-            businessName: res['nombre'],
+            negocioId: negocioId,
+            businessName: data['nombre'] ?? 'Mi Negocio',
             businessSubtitle: '${data['tipo']} · ${data['direccion']}',
             categories: const [],
             onAddProduct: () {},
@@ -190,7 +173,7 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Asistente de Registro', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-                Text('DEREDO AI', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                Text('Xoloy AI', style: TextStyle(fontSize: 11, color: Colors.grey)),
               ],
             ),
           ],

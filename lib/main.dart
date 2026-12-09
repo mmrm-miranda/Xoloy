@@ -14,7 +14,6 @@ import 'package:geolocator/geolocator.dart';
 import 'core/providers/auth_provider.dart';
 import 'screens/recommendations/recommendations_screen.dart';
 import 'screens/register_business/business_assistant_chat_screen.dart';
-import 'services/google_cloud_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:async';
 
@@ -41,19 +40,19 @@ void main() async {
 
   runApp(
     const ProviderScope(
-      child: DeredoApp(),
+      child: XoloyApp(),
     ),
   );
 }
 
-class DeredoApp extends ConsumerWidget {
-  const DeredoApp({super.key});
+class XoloyApp extends ConsumerWidget {
+  const XoloyApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'DEREDO',
+      title: 'Xoloy',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFFFF6B35), // The color from the architecture
@@ -471,7 +470,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                           ],
                         ),
                         child: isLoggedIn
-                            ? ClipOval(child: Image.asset('assets/deredo.png', fit: BoxFit.cover, errorBuilder: (_,__,___)=>const Icon(Icons.person_outline)))
+                            ? ClipOval(child: Image.asset('assets/xoloy.png', fit: BoxFit.cover, errorBuilder: (_,__,___)=>const Icon(Icons.person_outline)))
                             : const Icon(Icons.person_outline, color: Colors.black54),
                       ),
                     );

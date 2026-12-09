@@ -108,7 +108,7 @@ class HomeHeader extends StatelessWidget {
                         border: isLoggedIn ? null : Border.all(color: Colors.white, width: 1.5),
                       ),
                       child: isLoggedIn
-                          ? ClipOval(child: Image.asset('assets/deredo.png', fit: BoxFit.cover, errorBuilder: (_,__,___)=>const Icon(Icons.person_outline, color: Colors.black)))
+                          ? ClipOval(child: Image.asset('assets/xoloy.png', fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.person_outline, color: Colors.black)))
                           : const Icon(Icons.person_outline, color: Colors.white),
                     ),
                   );
@@ -138,13 +138,13 @@ class HomeHeader extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(24),
               child: Image.asset(
-                'assets/deredo.png',
+                'assets/xoloy.png',
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => Container(
                   color: Colors.white,
                   child: const Center(
                     child: Text(
-                      'D',
+                      'X',
                       style: TextStyle(
                         fontSize: 48,
                         fontWeight: FontWeight.bold,
@@ -158,7 +158,7 @@ class HomeHeader extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           const Text(
-            'Deredo',
+            'Xoloy',
             style: TextStyle(
               color: Colors.white,
               fontSize: 32,
@@ -168,7 +168,7 @@ class HomeHeader extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           const Text(
-            '¿Te reborujaste? Vete por deredo',
+            'Comercio local · Cobra sin comisiones',
             style: TextStyle(color: Colors.white70, fontSize: 14),
           ),
         ],

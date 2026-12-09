@@ -44,7 +44,7 @@ class VoiceOrChatCard extends StatelessWidget {
             ),
             child: ClipOval(
               child: Image.asset(
-                'assets/deredo.png',
+                'assets/xoloy.png',
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => const Icon(Icons.mic, size: 30, color: Color(0xFFB84A1A)),
               ),

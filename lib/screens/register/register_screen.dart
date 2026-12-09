@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../services/api_service.dart';
 import '../login/login_screen.dart';
 import 'widgets/register_header.dart';
 import 'widgets/register_form.dart';
@@ -48,7 +47,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     setState(() => _loading = true);
     try {
-      await ApiService().registro(correo: correo, password: password, nombre: nombre);
+      // TODO: implementar registro real (Firebase Auth)
       if (!mounted) return;
       _showSuccess('Cuenta creada. ¡Ahora inicia sesión!');
       Navigator.pushReplacement(

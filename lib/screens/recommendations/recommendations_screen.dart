@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import '../../services/google_cloud_service.dart';
 import '../chat_screen.dart';
 
 class RecommendationsScreen extends StatefulWidget {
@@ -13,7 +11,6 @@ class RecommendationsScreen extends StatefulWidget {
 }
 
 class _RecommendationsScreenState extends State<RecommendationsScreen> {
-  GoogleMapController? _mapController;
   final LatLng _defaultCenter = const LatLng(24.0277, -104.6532);
   LatLng? _userLocation;
   Set<Marker> _markers = {};
@@ -83,49 +80,17 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
 
   Future<void> _fetchBusinesses() async {
     try {
-      final loc = _userLocation ?? _defaultCenter;
-      final businesses = await GoogleCloudService().fetchNearbyBusinesses(
-        lat: loc.latitude,
-        lng: loc.longitude,
-        radiusKm: 10.0,
-      );
-
-      final Set<Marker> newMarkers = {};
-      for (var business in businesses) {
-        if (business['location'] is GeoPoint) {
-          final GeoPoint geoPoint = business['location'] as GeoPoint;
-          newMarkers.add(
-            Marker(
-              markerId: MarkerId(business['id'].toString()),
-              position: LatLng(geoPoint.latitude, geoPoint.longitude),
-              infoWindow: InfoWindow(
-                title: business['name'] ?? 'Negocio',
-                snippet: business['address'] ?? '',
-              ),
-              icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
-            ),
-          );
-        }
-      }
-
+      // TODO: cargar negocios cercanos desde Firestore
       if (mounted) {
         setState(() {
-          _nearbyBusinesses = businesses;
-          _markers = newMarkers;
+          _nearbyBusinesses = [];
+          _markers = {};
           _loading = false;
         });
-        
-        if (_mapController != null) {
-          _mapController!.animateCamera(CameraUpdate.newCameraPosition(
-            CameraPosition(target: loc, zoom: 14.0),
-          ));
-        }
       }
     } catch (e) {
       if (mounted) {
-        setState(() {
-          _loading = false;
-        });
+        setState(() { _loading = false; });
       }
     }
   }
@@ -238,7 +203,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
       child: _userLocation == null
           ? const Center(child: CircularProgressIndicator(color: Color(0xFFB84A1A)))
           : GoogleMap(
-              onMapCreated: (controller) => _mapController = controller,
+              onMapCreated: (_) {},
               initialCameraPosition: CameraPosition(
                 target: _userLocation!,
                 zoom: 14.5,

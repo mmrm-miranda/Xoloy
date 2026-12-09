@@ -1,14 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/auth_provider.dart';
-import '../../services/api_service.dart';
-import '../home/home_screen.dart';
-import '../home/models/feature_item.dart';
 import '../register/register_screen.dart';
-import '../register_business/register_business_screen.dart';
-import '../recommendations/recommendations_screen.dart';
-import '../chat_screen.dart';
-import '../map_screen.dart';
 import 'widgets/login_header.dart';
 import 'widgets/login_form.dart';
 import 'widgets/voice_login_button.dart';
@@ -41,10 +34,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
     setState(() => _loading = true);
     try {
-      final data = await ApiService().login(correo: correo, password: password);
-      if (!mounted) return;
+      // TODO: implementar autenticación real (Firebase Auth)
       await ref.read(authProvider.notifier).login();
-      _goHome(data['id'] as String);
+      _goHome('temp-user-id');
     } catch (e) {
       if (mounted) _showError(e.toString().replaceAll('Exception: ', ''));
     } finally {

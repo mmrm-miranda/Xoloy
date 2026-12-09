@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "name": "Actualizar PLAN.md",
+  "description": "Cuando se edita un archivo .dart relevante, revisa el PLAN.md y marca como ✅ las tareas que ya estén implementadas",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "lib/**/*.dart"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Se acaba de editar un archivo .dart del proyecto DEREDO. Revisa el archivo PLAN.md en la raíz del proyecto y compara su lista de tareas con el estado actual del código. Si alguna tarea está completada (ya no tiene TODO, ya tiene implementación real de Supabase/Auth), márcala con ✅ en el PLAN.md. También actualiza las barras de progreso del Estado actual. Solo modifica el PLAN.md si hay cambios reales que reflejar."
+  }
+}

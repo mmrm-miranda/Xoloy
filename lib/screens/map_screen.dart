@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import '../services/api_service.dart';
 import 'chat_screen.dart';
 
 class MapScreen extends ConsumerStatefulWidget {
@@ -12,7 +11,6 @@ class MapScreen extends ConsumerStatefulWidget {
 }
 
 class _MapScreenState extends ConsumerState<MapScreen> {
-  GoogleMapController? _mapController;
   final LatLng _center = const LatLng(24.0277, -104.6532);
   Set<Marker> _markers = {};
   bool _loading = true;
@@ -25,18 +23,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
   Future<void> _loadNegocios() async {
     try {
-      final negocios = await ApiService().listarNegocios();
-      final markers = <Marker>{};
-      for (final n in negocios) {
-        if (n['lat'] != null && n['lng'] != null) {
-          markers.add(Marker(
-            markerId: MarkerId(n['id']),
-            position: LatLng((n['lat'] as num).toDouble(), (n['lng'] as num).toDouble()),
-            infoWindow: InfoWindow(title: n['nombre'], snippet: n['tipo']),
-          ));
-        }
-      }
-      if (mounted) setState(() => _markers = markers);
+      // TODO: cargar negocios desde Firestore
+      if (mounted) setState(() => _markers = {});
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -49,7 +37,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       body: Stack(
         children: [
           GoogleMap(
-            onMapCreated: (c) => _mapController = c,
+            onMapCreated: (c) {},
             initialCameraPosition: CameraPosition(target: _center, zoom: 14.0),
             markers: _markers,
             myLocationEnabled: false,

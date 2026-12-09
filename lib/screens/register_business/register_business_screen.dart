@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import '../../config/env.dart';
-import '../../services/google_cloud_service.dart';
 import '../products/products_screen.dart';
 import 'widgets/register_business_header.dart';
 import 'widgets/voice_or_chat_card.dart';
@@ -133,20 +132,14 @@ class _RegisterBusinessScreenState extends State<RegisterBusinessScreen> {
         } catch (_) {}
       }
 
-      final data = await GoogleCloudService().crearNegocio(
-        usuarioId: widget.usuarioId,
-        nombre: nombre,
-        tipo: _selectedType ?? '',
-        direccion: direccion,
-        lat: _lat,
-        lng: _lng,
-      );
+      // TODO: guardar negocio en Firestore
+      const negocioId = 'temp-negocio-id';
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (_) => ProductsScreen(
-            negocioId: data['id'],
+            negocioId: negocioId,
             businessName: nombre,
             businessSubtitle: '${_selectedType ?? ''} · $direccion',
             categories: const [],
