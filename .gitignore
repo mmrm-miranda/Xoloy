@@ -34,5 +34,9 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+
+# Node.js backend artifacts
+backend/node_modules/
+backend/dist/
 *.json.credentials
 gen-lang-client-*.json
