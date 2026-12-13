@@ -9,12 +9,19 @@ Base web en Flutter derivada de `negocios_locales`, limpiada y adaptada para eje
 
 ## Configuración
 
-1. Crea un archivo `.env` a partir de `.env.example` con tus llaves reales (nunca se sube a Git):
+1. Crea un archivo `.env` a partir de `.env.example` con tus llaves reales (está en `.gitignore`, nunca se commitea):
    ```powershell
    Copy-Item .env.example .env
    ```
-2. Si necesitas habilitar Google Maps en Web, revisa la clave configurada en `web/index.html`.
-3. Si vas a conectar Firebase en Web, ejecuta `flutterfire configure` y pasa `options: DefaultFirebaseOptions.currentPlatform` en `Firebase.initializeApp(...)` dentro de `lib/main.dart`.
+2. El cliente no lee `.env` en runtime ni lo empaqueta: las variables se inyectan al compilar/ejecutar con `--dart-define-from-file=.env` (Flutter acepta el formato `.env` ahí):
+   ```powershell
+   flutter run -d chrome --dart-define-from-file=.env
+   flutter build web --dart-define-from-file=.env
+   ```
+   Sin ese flag la app arranca igual; el asistente de IA avisa que no está configurado.
+3. En web, cualquier valor inyectado acaba en el JavaScript público. Las claves privadas (`DATABASE_URL`, `PEY_API_KEY`, `GOOGLE_CLIENT_SECRET`, `SUPABASE_DB_PASSWORD`, `GEMINI_API_KEY`) van solo al backend; para la app usa únicamente claves restringidas por dominio (por ejemplo, Google Maps).
+4. Si necesitas habilitar Google Maps en Web, revisa la clave configurada en `web/index.html`.
+5. Si vas a conectar Firebase en Web, ejecuta `flutterfire configure` y pasa `options: DefaultFirebaseOptions.currentPlatform` en `Firebase.initializeApp(...)` dentro de `lib/main.dart`.
 
 ## Comandos principales
 

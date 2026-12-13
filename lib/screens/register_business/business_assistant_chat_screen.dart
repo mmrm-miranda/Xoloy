@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import '../../../config/env.dart';
+import '../../config/gemini_service.dart';
 import '../../core/theme/xoloy_colors.dart';
 import '../products/products_screen.dart';
 
@@ -19,8 +20,7 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
   final ScrollController _scrollController = ScrollController();
   final List<_ChatMessage> _messages = [];
   bool _isLoading = false;
-  late final GenerativeModel _model;
-  late final ChatSession _chat;
+  ChatSession? _chat;
 
   @override
   void initState() {
@@ -29,7 +29,19 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
   }
 
   void _initChat() {
-    _model = GenerativeModel(
+    // Sin clave inyectada no se construye el modelo: se avisa y el chat queda
+    // apagado en vez de reventar al arrancar.
+    if (!GeminiService().estaConfigurado) {
+      setState(() {
+        _messages.add(_ChatMessage(
+          text: GeminiService.mensajeNoConfigurado,
+          isUser: false,
+        ));
+      });
+      return;
+    }
+
+    _chat = GenerativeModel(
       model: 'gemini-2.5-flash',
       apiKey: Env.geminiApiKey,
       systemInstruction: Content.system(
@@ -43,8 +55,7 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
         'Una vez que hayas recopilado los 3 datos, agradece, despídete y AL FINAL de tu último mensaje, debes incluir ESTRICTAMENTE un bloque JSON con los datos recopilados en este formato exacto:\n'
         '```json\n{"nombre": "...", "tipo": "...", "direccion": "..."}\n```'
       ),
-    );
-    _chat = _model.startChat();
+    ).startChat();
 
     setState(() {
       _messages.add(_ChatMessage(text: '¡Hola! Soy tu asistente de Xoloy. Estoy aquí para ayudarte a registrar tu negocio de forma rápida. ¿Cómo se llama tu negocio?', isUser: false));
@@ -55,6 +66,15 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
     final text = _controller.text.trim();
     if (text.isEmpty || _isLoading) return;
 
+    final chat = _chat;
+    if (chat == null) {
+      // Sin clave no hay conversación: se avisa y no se envía nada.
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(GeminiService.mensajeNoConfigurado)),
+      );
+      return;
+    }
+
     setState(() {
       _messages.add(_ChatMessage(text: text, isUser: true));
       _controller.clear();
@@ -63,7 +83,7 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
     _scrollToBottom();
 
     try {
-      final response = await _chat.sendMessage(Content.text(text));
+      final response = await chat.sendMessage(Content.text(text));
       String rawText = response.text ?? 'Lo siento, no entendí eso.';
       String cleanedResponse = rawText;
       Map<String, dynamic>? businessData;

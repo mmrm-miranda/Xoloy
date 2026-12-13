@@ -9,7 +9,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_dotenv: ^5.2.1
   flutter_map: ^8.4.0
   flutter_riverpod: ^3.3.1
   geolocator: ^14.0.2
@@ -27,7 +26,6 @@ flutter:
   uses-material-design: true
 
   assets:
-    - .env
     - assets/almacen_t.png
     - assets/compras_u.png
     - assets/gastronomia_u.png
