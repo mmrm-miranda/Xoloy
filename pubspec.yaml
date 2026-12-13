@@ -7,16 +7,15 @@ environment:
   sdk: ^3.11.1
 
 dependencies:
-  cloud_firestore: ^6.5.0
-  firebase_core: ^4.10.0
   flutter:
     sdk: flutter
   flutter_dotenv: ^5.2.1
+  flutter_map: ^8.4.0
   flutter_riverpod: ^3.3.1
   geolocator: ^14.0.2
   google_generative_ai: ^0.4.7
-  google_maps_flutter: ^2.17.1
   http: ^1.6.0
+  latlong2: ^0.10.1
   shared_preferences: ^2.5.5
 
 dev_dependencies:
@@ -29,4 +28,20 @@ flutter:
 
   assets:
     - .env
-    - assets/
+    - assets/almacen_t.png
+    - assets/compras_u.png
+    - assets/gastronomia_u.png
+    - assets/icono_base.webp
+    - assets/icono_xolo.png
+    - assets/lupa.png
+    - assets/manualidades_t.png
+    - assets/mapa_us.png
+    - assets/miselania_t.png
+    - assets/perfil_usuario.jpeg
+    - assets/perfil_vendedor.jpeg
+    - assets/principal_u.png
+    - assets/repartidor_t.png
+    - assets/repostero_t.png
+    - assets/servicios_t.png
+    - assets/servicios_u.png
+    - assets/xolito.webp
