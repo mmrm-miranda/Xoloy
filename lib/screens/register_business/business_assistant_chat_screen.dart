@@ -2,11 +2,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import '../../../config/env.dart';
+import '../../core/theme/xoloy_colors.dart';
 import '../products/products_screen.dart';
 
 class BusinessAssistantChatScreen extends StatefulWidget {
   final String usuarioId;
-  
+
   const BusinessAssistantChatScreen({super.key, required this.usuarioId});
 
   @override
@@ -44,8 +45,7 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
       ),
     );
     _chat = _model.startChat();
-    
-    // Add the initial bot greeting message visually
+
     setState(() {
       _messages.add(_ChatMessage(text: '¡Hola! Soy tu asistente de Xoloy. Estoy aquí para ayudarte a registrar tu negocio de forma rápida. ¿Cómo se llama tu negocio?', isUser: false));
     });
@@ -91,7 +91,6 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
       _scrollToBottom();
 
       if (businessData != null) {
-        // We have the data! Proceed to create business
         await _createBusiness(businessData);
       }
     } catch (e) {
@@ -105,12 +104,15 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
 
   Future<void> _createBusiness(Map<String, dynamic> data) async {
     try {
-      // TODO: guardar negocio en Firestore (incluir geolocalización)
+      // TODO: guardar negocio en Supabase (incluir geolocalización)
       const negocioId = 'temp-negocio-id';
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('¡Negocio registrado automáticamente con éxito!'), backgroundColor: Colors.green),
+        const SnackBar(
+          content: Text('¡Negocio registrado automáticamente con éxito!'),
+          backgroundColor: XoloyColors.sagebrush,
+        ),
       );
 
       Navigator.pushReplacement(
@@ -130,7 +132,10 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
       setState(() => _isLoading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al guardar negocio: $e'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text('Error al guardar negocio: $e'),
+            backgroundColor: XoloyColors.canyonRust,
+          ),
         );
       }
     }
@@ -157,23 +162,21 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
 
   @override
   Widget build(BuildContext context) {
-    final color = const Color(0xFF2196A6);
-
     return Scaffold(
       appBar: AppBar(
         title: Row(
           children: [
             CircleAvatar(
               radius: 16,
-              backgroundColor: color,
-              child: const Icon(Icons.support_agent, color: Colors.white, size: 18),
+              backgroundColor: XoloyColors.paintedMesa,
+              child: const Icon(Icons.support_agent, color: XoloyColors.desertBloom, size: 18),
             ),
             const SizedBox(width: 10),
             const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Asistente de Registro', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-                Text('Xoloy AI', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                Text('Xoloy AI', style: TextStyle(fontSize: 11, color: XoloyColors.grisXolo)),
               ],
             ),
           ],
@@ -189,18 +192,18 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               itemCount: _messages.length + (_isLoading ? 1 : 0),
               itemBuilder: (context, index) {
-                if (index == _messages.length) return _buildTypingIndicator(color);
-                return _buildBubble(_messages[index], color);
+                if (index == _messages.length) return _buildTypingIndicator();
+                return _buildBubble(_messages[index]);
               },
             ),
           ),
-          _buildInputBar(color),
+          _buildInputBar(),
         ],
       ),
     );
   }
 
-  Widget _buildBubble(_ChatMessage msg, Color color) {
+  Widget _buildBubble(_ChatMessage msg) {
     return Align(
       alignment: msg.isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -208,21 +211,26 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
         decoration: BoxDecoration(
-          color: msg.isUser ? color : Theme.of(context).cardColor,
+          color: msg.isUser ? XoloyColors.paintedMesa : XoloyColors.tarjetaClara,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(18),
             topRight: const Radius.circular(18),
             bottomLeft: Radius.circular(msg.isUser ? 18 : 4),
             bottomRight: Radius.circular(msg.isUser ? 4 : 18),
           ),
+          border: msg.isUser ? null : Border.all(color: XoloyColors.desertLichen, width: 1),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 6, offset: const Offset(0, 2)),
+            BoxShadow(
+              color: XoloyColors.adobeRidge.withValues(alpha: 0.08),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
           ],
         ),
         child: Text(
           msg.text,
           style: TextStyle(
-            color: msg.isUser ? Colors.white : Theme.of(context).textTheme.bodyMedium?.color,
+            color: msg.isUser ? XoloyColors.desertBloom : XoloyColors.textoOscuro,
             fontSize: 14,
           ),
         ),
@@ -230,14 +238,15 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
     );
   }
 
-  Widget _buildTypingIndicator(Color color) {
+  Widget _buildTypingIndicator() {
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
+          color: XoloyColors.tarjetaClara,
+          border: Border.all(color: XoloyColors.desertLichen, width: 1),
           borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(18),
             topRight: Radius.circular(18),
@@ -247,25 +256,31 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: [
-            _Dot(color: color, delay: 0),
-            const SizedBox(width: 4),
-            _Dot(color: color, delay: 200),
-            const SizedBox(width: 4),
-            _Dot(color: color, delay: 400),
+          children: const [
+            _Dot(color: XoloyColors.paintedMesa, delay: 0),
+            SizedBox(width: 4),
+            _Dot(color: XoloyColors.paintedMesa, delay: 200),
+            SizedBox(width: 4),
+            _Dot(color: XoloyColors.paintedMesa, delay: 400),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildInputBar(Color color) {
+  Widget _buildInputBar() {
     return SafeArea(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: Theme.of(context).scaffoldBackgroundColor,
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 8, offset: const Offset(0, -2))],
+          boxShadow: [
+            BoxShadow(
+              color: XoloyColors.adobeRidge.withValues(alpha: 0.1),
+              blurRadius: 8,
+              offset: const Offset(0, -2),
+            ),
+          ],
         ),
         child: Row(
           children: [
@@ -277,7 +292,7 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
                 decoration: InputDecoration(
                   hintText: 'Escribe tu respuesta...',
                   filled: true,
-                  fillColor: Theme.of(context).cardColor,
+                  fillColor: XoloyColors.tarjetaClara,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
                     borderSide: BorderSide.none,
@@ -291,14 +306,17 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
               onTap: _sendMessage,
               child: CircleAvatar(
                 radius: 24,
-                backgroundColor: color,
+                backgroundColor: XoloyColors.canyonRust,
                 child: _isLoading
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          color: XoloyColors.desertBloom,
+                          strokeWidth: 2,
+                        ),
                       )
-                    : const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                    : const Icon(Icons.send_rounded, color: XoloyColors.desertBloom, size: 20),
               ),
             ),
           ],

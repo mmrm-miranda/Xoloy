@@ -1,109 +1,219 @@
 import 'package:flutter/material.dart';
-import '../login/login_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/providers/accesibilidad_provider.dart';
+import '../../core/router/app_router.dart';
+import '../../core/theme/xoloy_colors.dart';
 import 'widgets/register_header.dart';
-import 'widgets/register_form.dart';
 
-class RegisterScreen extends StatefulWidget {
+/// Selector inicial del registro: elegir entre entrar como Usuario o
+/// registrar un Negocio, o seguir explorando como visitante.
+class RegisterScreen extends ConsumerWidget {
   const RegisterScreen({super.key});
 
   @override
-  State<RegisterScreen> createState() => _RegisterScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final escala = getTextScale(ref.watch(letraGrandeProvider));
+
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
+      child: Scaffold(
+        backgroundColor: XoloyColors.desertBloom,
+        body: Column(
+          children: [
+            RegisterHeader(
+              titulo: '¿Cómo quieres usar Xoloy?',
+              subtitulo: 'Elige lo que más te sirva. Después puedes cambiar.',
+              onBack: () => Navigator.maybePop(context),
+            ),
+            Expanded(
+              child: SafeArea(
+                top: false,
+                child: LayoutBuilder(
+                  builder: (context, limits) {
+                    final esAncho = limits.maxWidth >= 720;
+                    final contenido = Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (esAncho)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: const [
+                              Expanded(child: _OpcionUsuario()),
+                              SizedBox(width: 16),
+                              Expanded(child: _OpcionNegocio()),
+                            ],
+                          )
+                        else ...[
+                          const _OpcionUsuario(),
+                          const SizedBox(height: 16),
+                          const _OpcionNegocio(),
+                        ],
+                        const SizedBox(height: 24),
+                        const _SeguirComoVisitante(),
+                      ],
+                    );
+
+                    return SingleChildScrollView(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: esAncho ? 40 : 20,
+                        vertical: 24,
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 880),
+                          child: contenido,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _RegisterScreenState extends State<RegisterScreen> {
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _confirmController = TextEditingController();
-  bool _loading = false;
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    _confirmController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _handleRegister() async {
-    final nombre = _nameController.text.trim();
-    final correo = _emailController.text.trim();
-    final password = _passwordController.text;
-    final confirm = _confirmController.text;
-
-    if (nombre.isEmpty || correo.isEmpty || password.isEmpty || confirm.isEmpty) {
-      _showError('Completa todos los campos');
-      return;
-    }
-    if (password.length < 6) {
-      _showError('La contraseña debe tener al menos 6 caracteres');
-      return;
-    }
-    if (password != confirm) {
-      _showError('Las contraseñas no coinciden');
-      return;
-    }
-
-    setState(() => _loading = true);
-    try {
-      // TODO: implementar registro real (Firebase Auth)
-      if (!mounted) return;
-      _showSuccess('Cuenta creada. ¡Ahora inicia sesión!');
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-      );
-    } catch (e) {
-      _showError(e.toString().replaceAll('Exception: ', ''));
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: Colors.red[700]),
-    );
-  }
-
-  void _showSuccess(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: Colors.green[700]),
-    );
-  }
+// ── Opción: Usuario ────────────────────────────────────────────────────────────
+class _OpcionUsuario extends StatelessWidget {
+  const _OpcionUsuario();
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F0EB),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const RegisterHeader(),
-              RegisterForm(
-                nameController: _nameController,
-                emailController: _emailController,
-                passwordController: _passwordController,
-                confirmPasswordController: _confirmController,
-                onRegister: _loading ? () {} : _handleRegister,
-                onLogin: () => Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                ),
+    return _TarjetaOpcion(
+      icono: Icons.person_outline_rounded,
+      titulo: 'Usuario',
+      desc: 'Pide, cotiza y paga en los comercios de tu zona. '
+          'Tus intereses y tus compras quedan guardados en este dispositivo.',
+      etiqueta: 'Empezar como usuario',
+      onTap: () => Navigator.pushNamed(context, AppRoutes.registroUsuario),
+    );
+  }
+}
+
+// ── Opción: Negocio ────────────────────────────────────────────────────────────
+class _OpcionNegocio extends StatelessWidget {
+  const _OpcionNegocio();
+
+  @override
+  Widget build(BuildContext context) {
+    return _TarjetaOpcion(
+      icono: Icons.storefront_outlined,
+      titulo: 'Negocio',
+      desc: 'Recibe cotizaciones por WhatsApp, cobra en el mostrador '
+          'y ten tus ventas a la mano.',
+      etiqueta: 'Registrar mi negocio',
+      onTap: () => Navigator.pushNamed(context, AppRoutes.registroNegocio),
+    );
+  }
+}
+
+class _TarjetaOpcion extends StatefulWidget {
+  final IconData icono;
+  final String titulo;
+  final String desc;
+  final String etiqueta;
+  final VoidCallback onTap;
+
+  const _TarjetaOpcion({
+    required this.icono,
+    required this.titulo,
+    required this.desc,
+    required this.etiqueta,
+    required this.onTap,
+  });
+
+  @override
+  State<_TarjetaOpcion> createState() => _TarjetaOpcionState();
+}
+
+class _TarjetaOpcionState extends State<_TarjetaOpcion> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: _hovered ? XoloyColors.sunbakedClay : XoloyColors.tarjetaClara,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: _hovered ? XoloyColors.canyonRust : XoloyColors.desertLichen,
+                width: 2,
               ),
-              if (_loading)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Center(child: CircularProgressIndicator()),
+              boxShadow: [
+                BoxShadow(
+                  color: XoloyColors.adobeRidge
+                      .withValues(alpha: _hovered ? 0.28 : 0.12),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
                 ),
-              _QuickAccessButtons(
-                onPhone: () {},
-                onVoice: () {},
-              ),
-            ],
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: const BoxDecoration(
+                    color: XoloyColors.desertOasis,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(widget.icono, size: 34, color: XoloyColors.paintedMesa),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  widget.titulo,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: XoloyColors.textoOscuro,
+                    height: 1.15,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  widget.desc,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    color: XoloyColors.adobeRidge,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Text(
+                      widget.etiqueta,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: XoloyColors.canyonRust,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(
+                      Icons.arrow_forward_rounded,
+                      color: XoloyColors.canyonRust,
+                      size: 22,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -111,74 +221,44 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 }
 
-class _QuickAccessButtons extends StatelessWidget {
-  final VoidCallback onPhone;
-  final VoidCallback onVoice;
-
-  const _QuickAccessButtons({required this.onPhone, required this.onVoice});
+// ── Seguir sin registro ────────────────────────────────────────────────────────
+class _SeguirComoVisitante extends StatelessWidget {
+  const _SeguirComoVisitante();
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-      child: Column(
-        children: [
-          Row(
-            children: const [
-              Expanded(child: Divider(color: Color(0xFFD9D9D9))),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 10),
-                child: Text(
-                  'o accede rápido con',
-                  style: TextStyle(color: Colors.black38, fontSize: 12),
-                ),
+    return Column(
+      children: [
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton(
+            onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: XoloyColors.paintedMesa,
+              side: const BorderSide(color: XoloyColors.paintedMesa, width: 1.5),
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
               ),
-              Expanded(child: Divider(color: Color(0xFFD9D9D9))),
-            ],
+              textStyle: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            child: const Text('Seguir explorando como visitante'),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: onPhone,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.black87,
-                    side: const BorderSide(color: Color(0xFFD9D9D9)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  child: const Text(
-                    'Teléfono',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: onVoice,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF29B6D8),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  child: const Text(
-                    'Asistente de voz',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                  ),
-                ),
-              ),
-            ],
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'No necesitas registrarte para mirar los comercios.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 15,
+            color: XoloyColors.adobeRidge,
+            height: 1.35,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

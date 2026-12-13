@@ -1,58 +1,57 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import '../../config/env.dart';
-import '../products/products_screen.dart';
+import '../../core/providers/accesibilidad_provider.dart';
+import '../../core/providers/modo_provider.dart';
+import '../../core/providers/perfil_provider.dart';
+import '../../core/router/app_router.dart';
+import '../../core/theme/xoloy_colors.dart';
+import '../../core/utils/validadores.dart';
 import 'widgets/register_business_header.dart';
-import 'widgets/voice_or_chat_card.dart';
 import 'widgets/business_form.dart';
+import 'widgets/reservas_pregunta.dart';
 
-class RegisterBusinessScreen extends StatefulWidget {
-  final String usuarioId;
-  final List<String> businessTypes;
-  final VoidCallback onVoiceRegister;
-  final VoidCallback onChatAssistant;
-
-  const RegisterBusinessScreen({
-    super.key,
-    required this.usuarioId,
-    required this.businessTypes,
-    required this.onVoiceRegister,
-    required this.onChatAssistant,
-  });
+/// Registro de negocio: nombre, categoría, WhatsApp, dirección opcional y
+/// la pregunta de reservas/adelantos. Todo se guarda localmente con un
+/// `empresa_id` y de aquí se entra al panel de tienda.
+class RegisterBusinessScreen extends ConsumerStatefulWidget {
+  const RegisterBusinessScreen({super.key});
 
   @override
-  State<RegisterBusinessScreen> createState() => _RegisterBusinessScreenState();
+  ConsumerState<RegisterBusinessScreen> createState() => _RegisterBusinessScreenState();
 }
 
-class _RegisterBusinessScreenState extends State<RegisterBusinessScreen> {
-  final _nameController = TextEditingController();
-  final _addressController = TextEditingController();
-  String? _selectedType;
-  bool _loading = false;
-  double? _lat;
-  double? _lng;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.businessTypes.isNotEmpty) {
-      _selectedType = widget.businessTypes.first;
-    }
-  }
+class _RegisterBusinessScreenState extends ConsumerState<RegisterBusinessScreen> {
+  final _nombreController = TextEditingController();
+  final _whatsappController = TextEditingController();
+  final _direccionController = TextEditingController();
+  String? _tipoSeleccionado;
+  bool? _tieneReservas;
+  bool _guardando = false;
+  bool _ubicacionCargando = false;
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _addressController.dispose();
+    _nombreController.dispose();
+    _whatsappController.dispose();
+    _direccionController.dispose();
     super.dispose();
   }
 
-  Future<String> _reverseGeocodeWeb(double lat, double lng) async {
-    final fallback = '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
+  void _mostrarError(String mensaje) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(mensaje), backgroundColor: XoloyColors.canyonRust),
+    );
+  }
+
+  /// Dirección por coordenadas. Devuelve null cuando no se pudo leer
+  /// (sin clave, sin conexión o respuesta inesperada) y quien llama avisa.
+  Future<String?> _reverseGeocodeWeb(double lat, double lng) async {
     final apiKey = Env.googleMapsApiKey;
-    if (apiKey.isEmpty) return fallback;
+    if (apiKey.isEmpty) return null;
 
     try {
       final uri = Uri.https('maps.googleapis.com', '/maps/api/geocode/json', {
@@ -66,177 +65,247 @@ class _RegisterBusinessScreenState extends State<RegisterBusinessScreen> {
         final results = data['results'] as List<dynamic>?;
         if (results != null && results.isNotEmpty) {
           final formatted = results.first['formatted_address'] as String?;
-          if (formatted != null && formatted.isNotEmpty) {
-            return formatted;
-          }
+          if (formatted != null && formatted.isNotEmpty) return formatted;
         }
       }
-    } catch (e) {
-      debugPrint('Error en geocoding web: $e');
+    } catch (_) {
+      // Sin conexión o respuesta inesperada: lo reporta quien llama.
     }
-    return fallback;
+    return null;
   }
 
   Future<void> _getLocationAddress() async {
-    setState(() => _loading = true);
+    setState(() => _ubicacionCargando = true);
     try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) throw Exception('Los servicios de ubicación están desactivados.');
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        throw Exception('Los servicios de ubicación están desactivados.');
+      }
 
-      LocationPermission permission = await Geolocator.checkPermission();
+      var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) throw Exception('Permisos de ubicación denegados.');
+        if (permission == LocationPermission.denied) {
+          throw Exception('Permisos de ubicación denegados.');
+        }
       }
       if (permission == LocationPermission.deniedForever) {
         throw Exception('Permisos de ubicación denegados permanentemente.');
       }
 
-      Position position = await Geolocator.getCurrentPosition();
-      _lat = position.latitude;
-      _lng = position.longitude;
+      final position = await Geolocator.getCurrentPosition();
       final address = await _reverseGeocodeWeb(position.latitude, position.longitude);
+      final respaldo =
+          '${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}';
 
       if (mounted) {
-        setState(() {
-          _addressController.text = address;
-        });
+        setState(() => _direccionController.text = address ?? respaldo);
+        if (address == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('No pude leer la dirección automática. Escríbela tú o usa las coordenadas.'),
+              backgroundColor: XoloyColors.canyonRust,
+            ),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceAll('Exception: ', '')), backgroundColor: Colors.red[700]),
-        );
+        _mostrarError(e.toString().replaceAll('Exception: ', ''));
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _ubicacionCargando = false);
     }
   }
 
-  Future<void> _handleContinue() async {
-    final nombre = _nameController.text.trim();
-    final direccion = _addressController.text.trim();
-    if (nombre.isEmpty || direccion.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Completa nombre y dirección')),
-      );
+  Future<void> _guardarYEntrar() async {
+    final nombre = _nombreController.text.trim();
+    if (nombre.isEmpty) {
+      _mostrarError('Pon el nombre de tu negocio');
       return;
     }
-    setState(() => _loading = true);
-    try {
-      if (_lat == null || _lng == null) {
-        try {
-          Position pos = await Geolocator.getCurrentPosition();
-          _lat = pos.latitude;
-          _lng = pos.longitude;
-        } catch (_) {}
-      }
+    if (_tipoSeleccionado == null) {
+      _mostrarError('Elige qué tipo de negocio tienes');
+      return;
+    }
+    final whatsapp = _whatsappController.text.trim();
+    if (whatsapp.isEmpty) {
+      _mostrarError('Agrega el WhatsApp de tu negocio para recibir cotizaciones');
+      return;
+    }
+    final errorWhatsApp = validarTelefono(whatsapp);
+    if (errorWhatsApp != null) {
+      _mostrarError(errorWhatsApp);
+      return;
+    }
+    if (_tieneReservas == null) {
+      _mostrarError('Responde si tienes reservas y adelantos');
+      return;
+    }
 
-      // TODO: guardar negocio en Firestore
-      const negocioId = 'temp-negocio-id';
+    setState(() => _guardando = true);
+    try {
+      await ref.read(perfilNegocioProvider.notifier).guardar(
+            nombre: nombre,
+            tipo: _tipoSeleccionado!,
+            whatsapp: whatsapp,
+            direccion: _direccionController.text.trim(),
+            tieneReservas: _tieneReservas!,
+          );
       if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ProductsScreen(
-            negocioId: negocioId,
-            businessName: nombre,
-            businessSubtitle: '${_selectedType ?? ''} · $direccion',
-            categories: const [],
-            onAddProduct: () {},
-            onPublish: () {},
-          ),
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tu negocio quedó guardado'),
+          backgroundColor: XoloyColors.sagebrush,
         ),
       );
+      _irATienda();
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceAll('Exception: ', '')), backgroundColor: Colors.red[700]),
-        );
-      }
+      if (mounted) _mostrarError('No pude guardar tu negocio: $e');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _guardando = false);
     }
+  }
+
+  /// Entrada rápida para probar el panel sin llenar el formulario.
+  /// Si ya hay un negocio registrado, no lo pisa.
+  Future<void> _entrarDemo() async {
+    setState(() => _guardando = true);
+    try {
+      final yaExiste = await ref.read(perfilNegocioProvider.notifier).existe();
+      if (!yaExiste) {
+        await ref.read(perfilNegocioProvider.notifier).guardar(
+              nombre: 'Mi tienda demo',
+              tipo: 'Miscelánea',
+              whatsapp: '',
+              direccion: '',
+              tieneReservas: false,
+            );
+      }
+      if (!mounted) return;
+      _irATienda();
+    } catch (e) {
+      if (mounted) _mostrarError('No pude abrir la tienda demo: $e');
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+
+  void _irATienda() {
+    ref.read(modoTiendaProvider.notifier).setTienda();
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      AppRoutes.homeTienda,
+      (route) => route.isFirst,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F0EB),
-      body: Column(
-        children: [
-          const RegisterBusinessHeader(),
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  VoiceOrChatCard(
-                    onVoice: widget.onVoiceRegister,
-                    onChat: widget.onChatAssistant,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    child: Row(
-                      children: const [
-                        Expanded(child: Divider(indent: 16, color: Color(0xFFD9D9D9))),
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 10),
-                          child: Text(
-                            'o llena el formulario',
-                            style: TextStyle(fontSize: 12, color: Colors.black38),
-                          ),
+    final escala = getTextScale(ref.watch(letraGrandeProvider));
+
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
+      child: Scaffold(
+        backgroundColor: XoloyColors.desertBloom,
+        body: Column(
+          children: [
+            const RegisterBusinessHeader(),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        BusinessForm(
+                          nombreController: _nombreController,
+                          whatsappController: _whatsappController,
+                          direccionController: _direccionController,
+                          tipoSeleccionado: _tipoSeleccionado,
+                          onTipoChanged: (tipo) => setState(() => _tipoSeleccionado = tipo),
+                          onGetLocation: _ubicacionCargando ? null : _getLocationAddress,
+                          ubicacionCargando: _ubicacionCargando,
                         ),
-                        Expanded(child: Divider(endIndent: 16, color: Color(0xFFD9D9D9))),
+                        const SizedBox(height: 20),
+                        ReservasPregunta(
+                          respuesta: _tieneReservas,
+                          onCambio: (valor) => setState(() => _tieneReservas = valor),
+                        ),
+                        const SizedBox(height: 8),
                       ],
                     ),
                   ),
-                  BusinessForm(
-                    nameController: _nameController,
-                    addressController: _addressController,
-                    selectedType: _selectedType,
-                    businessTypes: widget.businessTypes,
-                    onTypeChanged: (v) => setState(() => _selectedType = v),
-                    onGetLocation: _getLocationAddress,
-                  ),
-                  const SizedBox(height: 24),
-                ],
+                ),
               ),
             ),
-          ),
-          _ContinueButton(onPressed: _loading ? null : _handleContinue, loading: _loading),
-        ],
+            _BarraAcciones(
+              guardando: _guardando,
+              onEntrar: _guardando ? null : _guardarYEntrar,
+              onDemo: _guardando ? null : _entrarDemo,
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _ContinueButton extends StatelessWidget {
-  final VoidCallback? onPressed;
-  final bool loading;
+class _BarraAcciones extends StatelessWidget {
+  final bool guardando;
+  final VoidCallback? onEntrar;
+  final VoidCallback? onDemo;
 
-  const _ContinueButton({required this.onPressed, required this.loading});
+  const _BarraAcciones({
+    required this.guardando,
+    required this.onEntrar,
+    required this.onDemo,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFFF5F0EB),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      child: SizedBox(
-        width: double.infinity,
-        height: 54,
-        child: ElevatedButton(
-          onPressed: onPressed,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFB84A1A),
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-            elevation: 0,
-          ),
-          child: loading
-              ? const CircularProgressIndicator(color: Colors.white)
-              : const Text('Continuar — Agregar productos',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+      color: XoloyColors.desertBloom,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: onEntrar,
+                child: guardando
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: XoloyColors.desertBloom,
+                        ),
+                      )
+                    : const Text(
+                        'Entrar a mi tienda',
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: onDemo,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: XoloyColors.paintedMesa,
+                  side: const BorderSide(color: XoloyColors.paintedMesa, width: 1.5),
+                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+                child: const Text('Probar la Tienda Demo'),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/xoloy_colors.dart';
 
 class VoiceOrChatCard extends StatelessWidget {
   final VoidCallback onVoice;
@@ -16,11 +17,12 @@ class VoiceOrChatCard extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 20, 16, 0),
       padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: XoloyColors.tarjetaClara,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: XoloyColors.desertLichen, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: XoloyColors.adobeRidge.withValues(alpha: 0.08),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -32,11 +34,11 @@ class VoiceOrChatCard extends StatelessWidget {
             width: 60,
             height: 60,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: XoloyColors.tarjetaClara,
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
+                  color: XoloyColors.adobeRidge.withValues(alpha: 0.1),
                   blurRadius: 6,
                   offset: const Offset(0, 2),
                 ),
@@ -44,9 +46,9 @@ class VoiceOrChatCard extends StatelessWidget {
             ),
             child: ClipOval(
               child: Image.asset(
-                'assets/xoloy.png',
+                'assets/icono_xolo.png',
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(Icons.mic, size: 30, color: Color(0xFFB84A1A)),
+                errorBuilder: (_, _, _) => const Icon(Icons.mic, size: 30, color: XoloyColors.canyonRust),
               ),
             ),
           ),
@@ -56,14 +58,14 @@ class VoiceOrChatCard extends StatelessWidget {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: Colors.black87,
+              color: XoloyColors.textoOscuro,
             ),
           ),
           const SizedBox(height: 6),
           const Text(
             'Dinos el nombre y tipo de tu negocio y nosotros\ncapturamos todo',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: Colors.black45),
+            style: TextStyle(fontSize: 12, color: XoloyColors.grisXolo),
           ),
           const SizedBox(height: 18),
           Row(
@@ -72,8 +74,8 @@ class VoiceOrChatCard extends StatelessWidget {
                 child: ElevatedButton(
                   onPressed: onVoice,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFB84A1A),
-                    foregroundColor: Colors.white,
+                    backgroundColor: XoloyColors.canyonRust,
+                    foregroundColor: XoloyColors.desertBloom,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -91,8 +93,8 @@ class VoiceOrChatCard extends StatelessWidget {
                 child: ElevatedButton(
                   onPressed: onChat,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2196A6),
-                    foregroundColor: Colors.white,
+                    backgroundColor: XoloyColors.paintedMesa,
+                    foregroundColor: XoloyColors.desertBloom,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),

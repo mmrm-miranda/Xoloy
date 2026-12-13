@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/xoloy_colors.dart';
 
 class RegisterBusinessHeader extends StatelessWidget {
   const RegisterBusinessHeader({super.key});
@@ -7,7 +8,7 @@ class RegisterBusinessHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      color: const Color(0xFF8B3A1A),
+      color: XoloyColors.paintedMesa,
       padding: const EdgeInsets.only(top: 52, bottom: 24, left: 20, right: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -16,18 +17,18 @@ class RegisterBusinessHeader extends StatelessWidget {
             children: [
               GestureDetector(
                 onTap: () => Navigator.pop(context),
-                child: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 20),
+                child: const Icon(Icons.arrow_back_ios_new, color: XoloyColors.desertBloom, size: 20),
               ),
               const SizedBox(width: 16),
               Container(
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: XoloyColors.tarjetaClara,
                   borderRadius: BorderRadius.circular(10),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
+                      color: XoloyColors.adobeRidge.withValues(alpha: 0.2),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     ),
@@ -36,7 +37,7 @@ class RegisterBusinessHeader extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: Image.asset(
-                    'assets/xoloy.png',
+                    'assets/icono_xolo.png',
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => const SizedBox(),
                   ),
@@ -45,7 +46,7 @@ class RegisterBusinessHeader extends StatelessWidget {
               const SizedBox(width: 12),
               const Text(
                 'XOLOY',
-                style: TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.bold),
+                style: TextStyle(color: XoloyColors.desertOasis, fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -53,7 +54,7 @@ class RegisterBusinessHeader extends StatelessWidget {
           const Text(
             'Registra tu negocio',
             style: TextStyle(
-              color: Colors.white,
+              color: XoloyColors.desertBloom,
               fontSize: 26,
               fontWeight: FontWeight.bold,
             ),
@@ -61,7 +62,7 @@ class RegisterBusinessHeader extends StatelessWidget {
           const SizedBox(height: 4),
           const Text(
             'Fácil, rápido — menos de 2 minutos',
-            style: TextStyle(color: Colors.white70, fontSize: 13),
+            style: TextStyle(color: XoloyColors.desertOasis, fontSize: 13),
           ),
         ],
       ),
