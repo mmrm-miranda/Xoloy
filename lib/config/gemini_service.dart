@@ -14,8 +14,8 @@ class GeminiService {
       model: 'gemini-2.5-flash',
       apiKey: Env.geminiApiKey,
       systemInstruction: Content.system(
-        'Eres un asistente de la app Xoloy, una plataforma para descubrir negocios locales en Durango, México. '
-        'Ayuda a los usuarios a encontrar negocios, recomendar lugares, y responder preguntas sobre la ciudad. '
+        'Eres el asistente de la app Xoloy, una plataforma para descubrir negocios locales y apoyar el comercio de la comunidad. '
+        'Ayuda a los usuarios a encontrar comercios, recomendar lugares y responder preguntas sobre cómo usar la app. '
         'Responde siempre en español de forma concisa y amigable.',
       ),
     );

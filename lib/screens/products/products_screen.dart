@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/xoloy_colors.dart';
 import 'models/product_model.dart';
 import 'widgets/products_header.dart';
 import 'widgets/business_info_bar.dart';
@@ -41,7 +42,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Future<void> _loadCategorias() async {
     try {
-      // TODO: cargar categorías desde Firestore
+      // TODO: cargar categorías desde Supabase
       setState(() { _categories = []; });
     } catch (_) {
     } finally {
@@ -62,12 +63,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Future<void> _handlePublish() async {
     setState(() => _publishing = true);
     try {
-      // TODO: publicar negocio en Firestore
+      // TODO: publicar negocio en Supabase
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('¡Negocio publicado exitosamente!'),
-          backgroundColor: Colors.green,
+          backgroundColor: XoloyColors.sagebrush,
         ),
       );
       Navigator.of(context).popUntil((r) => r.isFirst);
@@ -76,7 +77,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(e.toString().replaceAll('Exception: ', '')),
-            backgroundColor: Colors.red[700],
+            backgroundColor: XoloyColors.canyonRust,
           ),
         );
       }
@@ -88,13 +89,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F0EB),
+      backgroundColor: XoloyColors.desertBloom,
       body: Column(
         children: [
           const ProductsHeader(),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(child: CircularProgressIndicator(color: XoloyColors.canyonRust))
                 : SingleChildScrollView(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -144,7 +145,7 @@ class _AddProductDialogState extends State<_AddProductDialog> {
 
   Future<void> _loadCats() async {
     try {
-      // TODO: cargar categorías desde Firestore
+      // TODO: cargar categorías desde Supabase
       setState(() { _existingCats = []; });
     } catch (_) {}
   }
@@ -162,13 +163,16 @@ class _AddProductDialogState extends State<_AddProductDialog> {
 
     setState(() => _loading = true);
     try {
-      // TODO: guardar categoría y producto en Firestore
+      // TODO: guardar categoría y producto en Supabase
       if (mounted) Navigator.pop(context);
       widget.onSaved();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceAll('Exception: ', '')), backgroundColor: Colors.red[700]),
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: XoloyColors.canyonRust,
+          ),
         );
       }
     } finally {
@@ -188,17 +192,21 @@ class _AddProductDialogState extends State<_AddProductDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Agregar producto', style: TextStyle(fontWeight: FontWeight.bold)),
+      backgroundColor: XoloyColors.tarjetaClara,
+      title: const Text(
+        'Agregar producto',
+        style: TextStyle(fontWeight: FontWeight.bold, color: XoloyColors.textoOscuro),
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (_existingCats.isNotEmpty) ...[
-              const Text('Categoría existente', style: TextStyle(fontSize: 12, color: Colors.black54)),
+              const Text('Categoría existente', style: TextStyle(fontSize: 12, color: XoloyColors.grisXolo)),
               const SizedBox(height: 4),
               DropdownButtonFormField<String>(
-                value: _selectedCatId,
+                initialValue: _selectedCatId,
                 decoration: InputDecoration(
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -210,11 +218,12 @@ class _AddProductDialogState extends State<_AddProductDialog> {
                 onChanged: (v) => setState(() => _selectedCatId = v),
               ),
               const SizedBox(height: 8),
-              const Text('— o crea una nueva —', style: TextStyle(fontSize: 11, color: Colors.black38)),
+              const Text('— o crea una nueva —', style: TextStyle(fontSize: 11, color: XoloyColors.grisXolo)),
             ],
             const SizedBox(height: 8),
             TextField(
               controller: _catController,
+              style: const TextStyle(color: XoloyColors.textoOscuro),
               decoration: InputDecoration(
                 labelText: 'Nueva categoría (opcional)',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -223,6 +232,7 @@ class _AddProductDialogState extends State<_AddProductDialog> {
             const SizedBox(height: 12),
             TextField(
               controller: _emojiController,
+              style: const TextStyle(color: XoloyColors.textoOscuro),
               decoration: InputDecoration(
                 labelText: 'Emoji (opcional)',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -231,6 +241,7 @@ class _AddProductDialogState extends State<_AddProductDialog> {
             const SizedBox(height: 12),
             TextField(
               controller: _nameController,
+              style: const TextStyle(color: XoloyColors.textoOscuro),
               decoration: InputDecoration(
                 labelText: 'Nombre del producto *',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -240,6 +251,7 @@ class _AddProductDialogState extends State<_AddProductDialog> {
             TextField(
               controller: _priceController,
               keyboardType: TextInputType.number,
+              style: const TextStyle(color: XoloyColors.textoOscuro),
               decoration: InputDecoration(
                 labelText: 'Precio *',
                 prefixText: '\$',
@@ -252,17 +264,21 @@ class _AddProductDialogState extends State<_AddProductDialog> {
       actions: [
         TextButton(
           onPressed: _loading ? null : () => Navigator.pop(context),
-          child: const Text('Cancelar'),
+          child: const Text('Cancelar', style: TextStyle(color: XoloyColors.paintedMesa)),
         ),
         ElevatedButton(
           onPressed: _loading ? null : _save,
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFB84A1A),
-            foregroundColor: Colors.white,
+            backgroundColor: XoloyColors.canyonRust,
+            foregroundColor: XoloyColors.desertBloom,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
           child: _loading
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(color: XoloyColors.desertBloom, strokeWidth: 2),
+                )
               : const Text('Guardar'),
         ),
       ],
@@ -279,7 +295,7 @@ class _PublishButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFFF5F0EB),
+      color: XoloyColors.desertBloom,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       child: SizedBox(
         width: double.infinity,
@@ -287,13 +303,13 @@ class _PublishButton extends StatelessWidget {
         child: ElevatedButton(
           onPressed: loading ? null : onPublish,
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFB84A1A),
-            foregroundColor: Colors.white,
+            backgroundColor: XoloyColors.canyonRust,
+            foregroundColor: XoloyColors.desertBloom,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
             elevation: 0,
           ),
           child: loading
-              ? const CircularProgressIndicator(color: Colors.white)
+              ? const CircularProgressIndicator(color: XoloyColors.desertBloom)
               : const Text('Publicar mi negocio', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         ),
       ),

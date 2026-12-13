@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/theme/xoloy_colors.dart';
 import '../../login/login_screen.dart';
 
 class HomeHeader extends StatelessWidget {
@@ -12,7 +13,7 @@ class HomeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      color: const Color(0xFF4A7C6F),
+      color: XoloyColors.paintedMesa,
       padding: const EdgeInsets.only(top: 52, bottom: 36, left: 20, right: 20),
       child: Column(
         children: [
@@ -31,7 +32,7 @@ class HomeHeader extends StatelessWidget {
                         showDialog(
                           context: context,
                           builder: (ctx) => Dialog(
-                            backgroundColor: const Color(0xFFF5F0EB),
+                            backgroundColor: XoloyColors.desertBloom,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                             child: Padding(
                               padding: const EdgeInsets.all(24.0),
@@ -41,22 +42,22 @@ class HomeHeader extends StatelessWidget {
                                   Container(
                                     padding: const EdgeInsets.all(16),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFB84A1A).withValues(alpha: 0.1),
+                                      color: XoloyColors.sunbakedClay.withValues(alpha: 0.3),
                                       shape: BoxShape.circle,
                                     ),
-                                    child: const Icon(Icons.logout_rounded, color: Color(0xFFB84A1A), size: 36),
+                                    child: const Icon(Icons.logout_rounded, color: XoloyColors.canyonRust, size: 36),
                                   ),
                                   const SizedBox(height: 20),
                                   const Text(
                                     'Cerrar sesión',
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87),
+                                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: XoloyColors.textoOscuro),
                                   ),
                                   const SizedBox(height: 8),
                                   const Text(
                                     '¿Estás seguro que deseas salir de tu cuenta?',
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(fontSize: 14, color: Colors.black54),
+                                    style: TextStyle(fontSize: 14, color: XoloyColors.grisXolo),
                                   ),
                                   const SizedBox(height: 28),
                                   Row(
@@ -65,8 +66,8 @@ class HomeHeader extends StatelessWidget {
                                         child: OutlinedButton(
                                           onPressed: () => Navigator.pop(ctx),
                                           style: OutlinedButton.styleFrom(
-                                            foregroundColor: Colors.black54,
-                                            side: const BorderSide(color: Colors.black26),
+                                            foregroundColor: XoloyColors.paintedMesa,
+                                            side: const BorderSide(color: XoloyColors.desertLichen),
                                             padding: const EdgeInsets.symmetric(vertical: 14),
                                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                                           ),
@@ -81,8 +82,8 @@ class HomeHeader extends StatelessWidget {
                                             ref.read(authProvider.notifier).logout();
                                           },
                                           style: ElevatedButton.styleFrom(
-                                            backgroundColor: const Color(0xFFB84A1A),
-                                            foregroundColor: Colors.white,
+                                            backgroundColor: XoloyColors.canyonRust,
+                                            foregroundColor: XoloyColors.desertBloom,
                                             padding: const EdgeInsets.symmetric(vertical: 14),
                                             elevation: 0,
                                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -103,20 +104,20 @@ class HomeHeader extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: isLoggedIn ? Colors.white : Colors.transparent,
+                        color: isLoggedIn ? XoloyColors.tarjetaClara : Colors.transparent,
                         shape: BoxShape.circle,
-                        border: isLoggedIn ? null : Border.all(color: Colors.white, width: 1.5),
+                        border: isLoggedIn ? null : Border.all(color: XoloyColors.desertBloom, width: 1.5),
                       ),
                       child: isLoggedIn
-                          ? ClipOval(child: Image.asset('assets/xoloy.png', fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.person_outline, color: Colors.black)))
-                          : const Icon(Icons.person_outline, color: Colors.white),
+                          ? ClipOval(child: Image.asset('assets/icono_xolo.png', fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.person_outline, color: XoloyColors.paintedMesa)))
+                          : const Icon(Icons.person_outline, color: XoloyColors.desertBloom),
                     ),
                   );
                 },
               ),
               Text(
                 location,
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
+                style: const TextStyle(color: XoloyColors.desertOasis, fontSize: 13),
               ),
             ],
           ),
@@ -125,11 +126,11 @@ class HomeHeader extends StatelessWidget {
             width: 100,
             height: 100,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: XoloyColors.tarjetaClara,
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
+                  color: XoloyColors.adobeRidge.withValues(alpha: 0.2),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
@@ -138,17 +139,17 @@ class HomeHeader extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(24),
               child: Image.asset(
-                'assets/xoloy.png',
+                'assets/icono_xolo.png',
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  color: Colors.white,
+                errorBuilder: (_, _, _) => Container(
+                  color: XoloyColors.tarjetaClara,
                   child: const Center(
                     child: Text(
                       'X',
                       style: TextStyle(
                         fontSize: 48,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF4A7C6F),
+                        color: XoloyColors.paintedMesa,
                       ),
                     ),
                   ),
@@ -160,7 +161,7 @@ class HomeHeader extends StatelessWidget {
           const Text(
             'Xoloy',
             style: TextStyle(
-              color: Colors.white,
+              color: XoloyColors.desertBloom,
               fontSize: 32,
               fontWeight: FontWeight.bold,
               letterSpacing: 1,
@@ -169,7 +170,7 @@ class HomeHeader extends StatelessWidget {
           const SizedBox(height: 6),
           const Text(
             'Comercio local · Cobra sin comisiones',
-            style: TextStyle(color: Colors.white70, fontSize: 14),
+            style: TextStyle(color: XoloyColors.desertOasis, fontSize: 14),
           ),
         ],
       ),

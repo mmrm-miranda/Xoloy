@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../config/gemini_service.dart';
-import '../../main.dart'; // Para importar MapScreen
+import '../core/theme/xoloy_colors.dart';
+import 'mapa_usuario/mapa_usuario_screen.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -67,14 +68,14 @@ class _ChatScreenState extends State<ChatScreen> {
             CircleAvatar(
               radius: 16,
               backgroundColor: color,
-              child: const Icon(Icons.smart_toy, color: Colors.white, size: 18),
+              child: const Icon(Icons.smart_toy, color: XoloyColors.desertBloom, size: 18),
             ),
             const SizedBox(width: 10),
             const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('DEREDITO', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-                Text('Powered by Gemini', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                Text('Powered by Gemini', style: TextStyle(fontSize: 11, color: XoloyColors.grisXolo)),
               ],
             ),
           ],
@@ -109,14 +110,14 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.smart_toy_outlined, size: 64, color: color.withOpacity(0.4)),
+            Icon(Icons.smart_toy_outlined, size: 64, color: color.withValues(alpha: 0.4)),
             const SizedBox(height: 16),
             const Text('Para darte mejores respuestas...', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
             const SizedBox(height: 8),
-            Text(
+            const Text(
               '¿Eres residente local o estás de visita?',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey[600], fontSize: 14),
+              style: TextStyle(color: XoloyColors.grisXolo, fontSize: 14),
             ),
             const SizedBox(height: 24),
             Row(
@@ -125,7 +126,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 ElevatedButton.icon(
                   onPressed: () {
                     setState(() {
-                      _selectedPersona = 'residente local en';
+                      _selectedPersona = 'residente local';
                       _emptyStateStep = 2;
                     });
                   },
@@ -133,7 +134,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   label: const Text('Soy Local'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: color,
-                    foregroundColor: Colors.white,
+                    foregroundColor: XoloyColors.desertBloom,
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                   ),
@@ -142,15 +143,15 @@ class _ChatScreenState extends State<ChatScreen> {
                 ElevatedButton.icon(
                   onPressed: () {
                     setState(() {
-                      _selectedPersona = 'turista visitando';
+                      _selectedPersona = 'turista visitando la ciudad';
                       _emptyStateStep = 2;
                     });
                   },
                   icon: const Icon(Icons.flight_takeoff_rounded),
                   label: const Text('Soy Turista'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: color.withOpacity(0.1),
-                    foregroundColor: color,
+                    backgroundColor: XoloyColors.desertLichen,
+                    foregroundColor: XoloyColors.paintedMesa,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -166,14 +167,14 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.explore_outlined, size: 64, color: color.withOpacity(0.4)),
+            Icon(Icons.explore_outlined, size: 64, color: color.withValues(alpha: 0.4)),
             const SizedBox(height: 16),
             Text('Genial, $_selectedPersona.', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
             const SizedBox(height: 8),
-            Text(
-              '¿Qué te gustaría hacer hoy en Durango?',
+            const Text(
+              '¿Qué te gustaría hacer hoy?',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey[600], fontSize: 14),
+              style: TextStyle(color: XoloyColors.grisXolo, fontSize: 14),
             ),
             const SizedBox(height: 24),
             Wrap(
@@ -196,14 +197,14 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget _buildActivityButton(Color color, IconData icon, String label, String action) {
     return ElevatedButton.icon(
       onPressed: () {
-        _controller.text = 'Hola, soy $_selectedPersona Durango. Me gustaría $action. ¿Qué lugares o negocios locales me recomiendas?';
+        _controller.text = 'Hola, soy $_selectedPersona. Me gustaría $action. ¿Qué lugares o negocios locales me recomiendas?';
         _sendMessage();
       },
       icon: Icon(icon, size: 18),
       label: Text(label),
       style: ElevatedButton.styleFrom(
-        backgroundColor: color.withOpacity(0.08),
-        foregroundColor: color,
+        backgroundColor: XoloyColors.desertLichen,
+        foregroundColor: XoloyColors.paintedMesa,
         elevation: 0,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -219,15 +220,20 @@ class _ChatScreenState extends State<ChatScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
         decoration: BoxDecoration(
-          color: msg.isUser ? color : Theme.of(context).cardColor,
+          color: msg.isUser ? color : XoloyColors.tarjetaClara,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(18),
             topRight: const Radius.circular(18),
             bottomLeft: Radius.circular(msg.isUser ? 18 : 4),
             bottomRight: Radius.circular(msg.isUser ? 4 : 18),
           ),
+          border: msg.isUser ? null : Border.all(color: XoloyColors.desertLichen, width: 1),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 6, offset: const Offset(0, 2)),
+            BoxShadow(
+              color: XoloyColors.adobeRidge.withValues(alpha: 0.08),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
           ],
         ),
         child: Column(
@@ -236,7 +242,7 @@ class _ChatScreenState extends State<ChatScreen> {
             Text(
               msg.text,
               style: TextStyle(
-                color: msg.isUser ? Colors.white : Theme.of(context).textTheme.bodyMedium?.color,
+                color: msg.isUser ? XoloyColors.desertBloom : XoloyColors.textoOscuro,
                 fontSize: 14,
               ),
             ),
@@ -246,13 +252,13 @@ class _ChatScreenState extends State<ChatScreen> {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const MapScreen()));
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const MapaUsuarioScreen()));
                   },
                   icon: const Icon(Icons.map_outlined, size: 18),
                   label: const Text('Ver ruta en el mapa', style: TextStyle(fontWeight: FontWeight.bold)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFB84A1A),
-                    foregroundColor: Colors.white,
+                    backgroundColor: XoloyColors.canyonRust,
+                    foregroundColor: XoloyColors.desertBloom,
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     elevation: 0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -273,7 +279,8 @@ class _ChatScreenState extends State<ChatScreen> {
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
+          color: XoloyColors.tarjetaClara,
+          border: Border.all(color: XoloyColors.desertLichen, width: 1),
           borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(18),
             topRight: Radius.circular(18),
@@ -301,7 +308,13 @@ class _ChatScreenState extends State<ChatScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: Theme.of(context).scaffoldBackgroundColor,
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 8, offset: const Offset(0, -2))],
+          boxShadow: [
+            BoxShadow(
+              color: XoloyColors.adobeRidge.withValues(alpha: 0.1),
+              blurRadius: 8,
+              offset: const Offset(0, -2),
+            ),
+          ],
         ),
         child: Row(
           children: [
@@ -313,7 +326,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 decoration: InputDecoration(
                   hintText: 'Escribe tu pregunta...',
                   filled: true,
-                  fillColor: Theme.of(context).cardColor,
+                  fillColor: XoloyColors.tarjetaClara,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
                     borderSide: BorderSide.none,
@@ -332,9 +345,12 @@ class _ChatScreenState extends State<ChatScreen> {
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          color: XoloyColors.desertBloom,
+                          strokeWidth: 2,
+                        ),
                       )
-                    : const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                    : const Icon(Icons.send_rounded, color: XoloyColors.desertBloom, size: 20),
               ),
             ),
           ],

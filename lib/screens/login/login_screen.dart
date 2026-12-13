@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/auth_provider.dart';
+import '../../core/theme/xoloy_colors.dart';
 import '../register/register_screen.dart';
 import 'widgets/login_header.dart';
 import 'widgets/login_form.dart';
@@ -34,7 +35,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
     setState(() => _loading = true);
     try {
-      // TODO: implementar autenticación real (Firebase Auth)
+      // TODO: implementar autenticación real (Supabase Auth)
       await ref.read(authProvider.notifier).login();
       _goHome('temp-user-id');
     } catch (e) {
@@ -50,14 +51,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   void _showError(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: Colors.red[700]),
+      SnackBar(content: Text(msg), backgroundColor: XoloyColors.canyonRust),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F0EB),
+      backgroundColor: XoloyColors.desertBloom,
       body: SafeArea(
         child: SingleChildScrollView(
           child: Column(
@@ -77,7 +78,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: CircularProgressIndicator(color: XoloyColors.canyonRust)),
                 ),
               VoiceLoginButton(onTap: () {}),
             ],

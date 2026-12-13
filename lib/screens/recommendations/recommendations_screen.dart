@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:xoloy/core/theme/xoloy_colors.dart';
 import '../chat_screen.dart';
 
 class RecommendationsScreen extends StatefulWidget {
@@ -11,9 +13,9 @@ class RecommendationsScreen extends StatefulWidget {
 }
 
 class _RecommendationsScreenState extends State<RecommendationsScreen> {
-  final LatLng _defaultCenter = const LatLng(24.0277, -104.6532);
+  static const LatLng _defaultCenter = LatLng(24.0277, -104.6532);
   LatLng? _userLocation;
-  Set<Marker> _markers = {};
+  List<Marker> _markers = [];
   List<Map<String, dynamic>> _nearbyBusinesses = [];
   bool _loading = true;
   bool _myLocationEnabled = false;
@@ -50,7 +52,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
         return;
       }
     }
-    
+
     if (permission == LocationPermission.deniedForever) {
       _setDefaultLocation();
       return;
@@ -80,11 +82,11 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
 
   Future<void> _fetchBusinesses() async {
     try {
-      // TODO: cargar negocios cercanos desde Firestore
+      // TODO: cargar negocios cercanos desde Supabase
       if (mounted) {
         setState(() {
           _nearbyBusinesses = [];
-          _markers = {};
+          _markers = [];
           _loading = false;
         });
       }
@@ -97,7 +99,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
 
   Widget _buildHeader() {
     return Container(
-      color: const Color(0xFF8B3A1A),
+      color: XoloyColors.paintedMesa,
       padding: EdgeInsets.only(
         top: MediaQuery.of(context).padding.top + 8,
         left: 16,
@@ -110,8 +112,8 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: const [
-              Text('9:41', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500)),
-              Text('Durango Centro', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500)),
+              Text('9:41', style: TextStyle(color: XoloyColors.desertBloom, fontSize: 12, fontWeight: FontWeight.w500)),
+              Text('Tu zona', style: TextStyle(color: XoloyColors.desertBloom, fontSize: 12, fontWeight: FontWeight.w500)),
             ],
           ),
           const SizedBox(height: 16),
@@ -122,15 +124,18 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                 child: Container(
                   width: 40,
                   height: 40,
-                  color: const Color(0xFFE8D5C8),
-                  child: const Icon(Icons.arrow_back, color: Color(0xFF8B3A1A)),
+                  decoration: BoxDecoration(
+                    color: XoloyColors.desertOasis,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.arrow_back, color: XoloyColors.paintedMesa),
                 ),
               ),
               const SizedBox(width: 12),
               const Text(
                 'Cerca de ti',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: XoloyColors.desertBloom,
                   fontSize: 28,
                   fontWeight: FontWeight.w900,
                   letterSpacing: -0.5,
@@ -142,14 +147,14 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
           Container(
             height: 46,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
+              color: XoloyColors.desertBloom.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(12),
             ),
             child: const TextField(
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: XoloyColors.desertBloom),
               decoration: InputDecoration(
                 hintText: 'Buscar negocio o producto...',
-                hintStyle: TextStyle(color: Colors.white70),
+                hintStyle: TextStyle(color: XoloyColors.desertOasis),
                 contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 border: InputBorder.none,
               ),
@@ -164,7 +169,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
     return Container(
       height: 60,
       padding: const EdgeInsets.symmetric(vertical: 12),
-      color: Colors.white,
+      color: XoloyColors.tarjetaClara,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -177,16 +182,16 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
               margin: const EdgeInsets.only(right: 8),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFFB84A1A) : Colors.white,
+                color: isSelected ? XoloyColors.canyonRust : XoloyColors.tarjetaClara,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isSelected ? const Color(0xFFB84A1A) : const Color(0xFFE0E0E0),
+                  color: isSelected ? XoloyColors.canyonRust : XoloyColors.desertLichen,
                 ),
               ),
               child: Text(
                 _filters[index],
                 style: TextStyle(
-                  color: isSelected ? Colors.white : Colors.black54,
+                  color: isSelected ? XoloyColors.desertBloom : XoloyColors.paintedMesa,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                 ),
               ),
@@ -197,21 +202,47 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
     );
   }
 
+  List<Marker> _crearMarcadores() {
+    return [
+      ..._markers,
+      // Punto azul con la ubicación del usuario (equivale a myLocationEnabled)
+      if (_myLocationEnabled && _userLocation != null)
+        Marker(
+          point: _userLocation!,
+          width: 18,
+          height: 18,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.blue,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 3),
+            ),
+          ),
+        ),
+    ];
+  }
+
   Widget _buildMap() {
     return SizedBox(
       height: MediaQuery.of(context).size.height * 0.30,
       child: _userLocation == null
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFFB84A1A)))
-          : GoogleMap(
-              onMapCreated: (_) {},
-              initialCameraPosition: CameraPosition(
-                target: _userLocation!,
-                zoom: 14.5,
+          ? const Center(child: CircularProgressIndicator(color: XoloyColors.canyonRust))
+          : FlutterMap(
+              options: MapOptions(
+                initialCenter: _userLocation!,
+                initialZoom: 14.5,
               ),
-              markers: _markers,
-              myLocationEnabled: _myLocationEnabled,
-              myLocationButtonEnabled: false,
-              zoomControlsEnabled: false,
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'mx.xoloy.app',
+                ),
+                MarkerLayer(markers: _crearMarcadores()),
+                SimpleAttributionLayer.singleLink(
+                  text: '© OpenStreetMap contributors',
+                  alignment: Alignment.bottomLeft,
+                ),
+              ],
             ),
     );
   }
@@ -219,7 +250,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
   Widget _buildBusinessList() {
     return Expanded(
       child: Container(
-        color: const Color(0xFFF5F0EB),
+        color: XoloyColors.desertBloom,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -230,22 +261,22 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: Colors.black87,
+                  color: XoloyColors.textoOscuro,
                 ),
               ),
             ),
             Expanded(
               child: _loading
-                  ? const Center(child: CircularProgressIndicator(color: Color(0xFFB84A1A)))
+                  ? const Center(child: CircularProgressIndicator(color: XoloyColors.canyonRust))
                   : _nearbyBusinesses.isEmpty
                       ? const Center(
                           child: Text(
                             'No se encontraron negocios cercanos.',
-                            style: TextStyle(color: Colors.black54),
+                            style: TextStyle(color: XoloyColors.grisXolo),
                           ),
                         )
                       : ListView.builder(
-                          padding: const EdgeInsets.only(left: 16, right: 16, bottom: 80), // bottom padding for FAB
+                          padding: const EdgeInsets.only(left: 16, right: 16, bottom: 80),
                           itemCount: _nearbyBusinesses.length,
                           itemBuilder: (context, index) {
                             final business = _nearbyBusinesses[index];
@@ -268,11 +299,12 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: XoloyColors.tarjetaClara,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: XoloyColors.desertLichen, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: XoloyColors.adobeRidge.withValues(alpha: 0.08),
             blurRadius: 8,
             offset: const Offset(0, 4),
           ),
@@ -286,14 +318,14 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              color: const Color(0xFFF5F0EB),
+              color: XoloyColors.desertBloom,
               borderRadius: BorderRadius.circular(12),
               image: logoUrl != null
                   ? DecorationImage(image: NetworkImage(logoUrl), fit: BoxFit.cover)
                   : null,
             ),
             child: logoUrl == null
-                ? const Icon(Icons.storefront, color: Color(0xFFB84A1A), size: 30)
+                ? const Icon(Icons.storefront, color: XoloyColors.canyonRust, size: 30)
                 : null,
           ),
           const SizedBox(width: 12),
@@ -306,7 +338,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
-                    color: Colors.black87,
+                    color: XoloyColors.textoOscuro,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -315,7 +347,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                 Text(
                   desc,
                   style: const TextStyle(
-                    color: Colors.black54,
+                    color: XoloyColors.grisXolo,
                     fontSize: 12,
                   ),
                   maxLines: 1,
@@ -325,13 +357,13 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8D5C8).withValues(alpha: 0.5),
+                    color: XoloyColors.sunbakedClay.withValues(alpha: 0.4),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     category,
                     style: const TextStyle(
-                      color: Color(0xFF8B3A1A),
+                      color: XoloyColors.paintedMesa,
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
                     ),
@@ -343,27 +375,27 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
           const SizedBox(width: 8),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              const Text(
-                '180 m', // Mock distance
+            children: const [
+              Text(
+                '180 m',
                 style: TextStyle(
-                  color: Color(0xFF007A8C),
+                  color: XoloyColors.paintedMesa,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 4),
+              SizedBox(height: 4),
               Row(
-                children: const [
+                children: [
                   Text(
                     '4.8',
                     style: TextStyle(
-                      color: Color(0xFF007A8C),
+                      color: XoloyColors.sagebrush,
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  Icon(Icons.star, color: Color(0xFF007A8C), size: 14),
+                  Icon(Icons.star, color: XoloyColors.sagebrush, size: 14),
                 ],
               ),
             ],
@@ -376,7 +408,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: XoloyColors.desertBloom,
       body: Column(
         children: [
           _buildHeader(),
@@ -389,8 +421,8 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
         onPressed: () {
           Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatScreen()));
         },
-        backgroundColor: const Color(0xFFE5B02E), // Yellow from the mock's bottom right button
-        child: const Icon(Icons.smart_toy, color: Color(0xFF5A3A8A)), // Purple bot icon colors
+        backgroundColor: XoloyColors.canyonRust,
+        child: const Icon(Icons.smart_toy, color: XoloyColors.desertBloom),
       ),
     );
   }

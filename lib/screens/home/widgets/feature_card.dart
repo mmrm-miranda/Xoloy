@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/xoloy_colors.dart';
 import '../models/feature_item.dart';
 
 class FeatureCard extends StatelessWidget {
@@ -14,9 +15,9 @@ class FeatureCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: XoloyColors.tarjetaClara,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE8E0D8), width: 1),
+          border: Border.all(color: XoloyColors.desertLichen, width: 1),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -24,7 +25,7 @@ class FeatureCard extends StatelessWidget {
             Row(
               children: [
                 if (item.icon != null) ...[
-                  Icon(item.icon, size: 20, color: const Color(0xFFB84A1A)),
+                  Icon(item.icon, size: 20, color: XoloyColors.canyonRust),
                   const SizedBox(width: 8),
                 ],
                 Expanded(
@@ -33,7 +34,7 @@ class FeatureCard extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: Colors.black87,
+                      color: XoloyColors.textoOscuro,
                     ),
                   ),
                 ),
@@ -42,7 +43,7 @@ class FeatureCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               item.description,
-              style: const TextStyle(fontSize: 12, color: Colors.black54),
+              style: const TextStyle(fontSize: 12, color: XoloyColors.grisXolo),
             ),
           ],
         ),

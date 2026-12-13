@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/xoloy_colors.dart';
 import 'models/feature_item.dart';
 import 'widgets/home_header.dart';
 import 'widgets/features_grid.dart';
@@ -22,7 +23,7 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F0EB),
+      backgroundColor: XoloyColors.desertBloom,
       body: Column(
         children: [
           HomeHeader(location: location),
@@ -62,7 +63,7 @@ class _HomeActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFFF5F0EB),
+      color: XoloyColors.desertBloom,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       child: Column(
         children: [
@@ -72,8 +73,8 @@ class _HomeActions extends StatelessWidget {
             child: ElevatedButton(
               onPressed: onExplore,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFB84A1A),
-                foregroundColor: Colors.white,
+                backgroundColor: XoloyColors.canyonRust,
+                foregroundColor: XoloyColors.desertBloom,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(30),
                 ),
@@ -92,8 +93,8 @@ class _HomeActions extends StatelessWidget {
             child: OutlinedButton(
               onPressed: onRegisterBusiness,
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFB84A1A),
-                side: const BorderSide(color: Color(0xFFB84A1A), width: 1.5),
+                foregroundColor: XoloyColors.paintedMesa,
+                side: const BorderSide(color: XoloyColors.paintedMesa, width: 1.5),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(30),
                 ),

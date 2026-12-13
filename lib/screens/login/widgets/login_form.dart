@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/xoloy_colors.dart';
 
 class LoginForm extends StatefulWidget {
   final TextEditingController emailController;
@@ -32,70 +33,67 @@ class _LoginFormState extends State<LoginForm> {
         children: [
           const Text(
             'Correo electrónico',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: XoloyColors.textoOscuro),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: widget.emailController,
             keyboardType: TextInputType.emailAddress,
-            style: const TextStyle(color: Colors.black),
+            style: const TextStyle(color: XoloyColors.textoOscuro),
             decoration: InputDecoration(
               hintText: 'tucorreo@ejemplo.com',
-              hintStyle: const TextStyle(color: Colors.black38),
+              hintStyle: const TextStyle(color: XoloyColors.grisXolo),
               filled: true,
-              fillColor: Colors.white,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              fillColor: XoloyColors.tarjetaClara,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFFD9D9D9)),
+                borderSide: const BorderSide(color: XoloyColors.desertLichen),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFFD9D9D9)),
+                borderSide: const BorderSide(color: XoloyColors.desertLichen),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFF8B3A1A)),
+                borderSide: const BorderSide(color: XoloyColors.paintedMesa, width: 2),
               ),
             ),
           ),
           const SizedBox(height: 20),
           const Text(
             'Contraseña',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: XoloyColors.textoOscuro),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: widget.passwordController,
             obscureText: _obscurePassword,
-            style: const TextStyle(color: Colors.black),
+            style: const TextStyle(color: XoloyColors.textoOscuro),
             decoration: InputDecoration(
               hintText: 'Tu contraseña',
-              hintStyle: const TextStyle(color: Colors.black38),
+              hintStyle: const TextStyle(color: XoloyColors.grisXolo),
               filled: true,
-              fillColor: Colors.white,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              fillColor: XoloyColors.tarjetaClara,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               suffixIcon: IconButton(
                 icon: Icon(
                   _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                  color: Colors.black38,
+                  color: XoloyColors.grisXolo,
                 ),
-                onPressed: () =>
-                    setState(() => _obscurePassword = !_obscurePassword),
+                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFFD9D9D9)),
+                borderSide: const BorderSide(color: XoloyColors.desertLichen),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFFD9D9D9)),
+                borderSide: const BorderSide(color: XoloyColors.desertLichen),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFF8B3A1A)),
+                borderSide: const BorderSide(color: XoloyColors.paintedMesa, width: 2),
               ),
             ),
           ),
@@ -105,7 +103,7 @@ class _LoginFormState extends State<LoginForm> {
             child: const Text(
               '¿Olvidaste tu contraseña?',
               style: TextStyle(
-                color: Color(0xFF8B3A1A),
+                color: XoloyColors.adobeRidge,
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
               ),
@@ -118,8 +116,8 @@ class _LoginFormState extends State<LoginForm> {
             child: ElevatedButton(
               onPressed: widget.onLogin,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFB84A1A),
-                foregroundColor: Colors.white,
+                backgroundColor: XoloyColors.canyonRust,
+                foregroundColor: XoloyColors.desertBloom,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(30),
                 ),
@@ -135,7 +133,7 @@ class _LoginFormState extends State<LoginForm> {
           Center(
             child: RichText(
               text: TextSpan(
-                style: const TextStyle(fontSize: 13, color: Colors.black54),
+                style: const TextStyle(fontSize: 13, color: XoloyColors.grisXolo),
                 children: [
                   const TextSpan(text: '¿No tienes cuenta? '),
                   WidgetSpan(
@@ -144,7 +142,7 @@ class _LoginFormState extends State<LoginForm> {
                       child: const Text(
                         'Regístrate gratis',
                         style: TextStyle(
-                          color: Color(0xFFB84A1A),
+                          color: XoloyColors.canyonRust,
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
                         ),
