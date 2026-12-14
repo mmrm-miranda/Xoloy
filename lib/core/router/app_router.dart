@@ -7,6 +7,7 @@ import '../../screens/register/register_screen.dart';
 import '../../screens/register_usuario/register_usuario_screen.dart';
 import '../../screens/register_business/register_business_screen.dart';
 import '../../screens/pagos/pagos_screen.dart';
+import '../../screens/perfil/perfil_screen.dart';
 import '../../screens/resenas/resenas_screen.dart';
 
 class AppRoutes {
@@ -18,6 +19,7 @@ class AppRoutes {
   static const registroUsuario  = '/registro-usuario';
   static const registroNegocio  = '/registro-negocio';
   static const pagos            = '/pagos';
+  static const perfil           = '/perfil';
   static const resenas          = '/resenas';
 }
 
@@ -39,6 +41,8 @@ Route<dynamic> generateRoute(RouteSettings settings) {
       return _slide(const RegisterBusinessScreen());
     case AppRoutes.pagos:
       return _slide(const PagosScreen());
+    case AppRoutes.perfil:
+      return _slide(const PerfilScreen());
     case AppRoutes.resenas:
       return _slide(const ResenasScreen());
     default:

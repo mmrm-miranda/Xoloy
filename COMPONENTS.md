@@ -24,6 +24,36 @@
 - Cuándo usarlo: para presentar de dos a cuatro lugares o categorías por pantalla, dentro de un contenedor de alto acotado (fila con `CrossAxisAlignment.stretch` o columna con `Expanded`). Lo usa `home_usuario_screen.dart`.
 - Cuándo NO usarlo: con alto sin acotar (la ilustración es flexible y da error de layout), en listas largas o scroll infinito, en rejillas de seis o más ítems (queda apretada y con demasiada mecánica: para eso sirven las tarjetas simples de módulo de `home_tienda_screen.dart`), o si solo se necesita título y descripción sin expansión.
 
+## XoloyPerfilCard — [tipo: componente]
+- Ruta: `lib/core/widgets/xoloy_perfil_card.dart`
+- Qué hace: tarjeta de perfil con giro 3D (520 ms): el frente muestra retrato, nombre, subtítulo, folio, modo y, si se pasa, categoría; el reverso enseña el código de referencia con su detalle. Gira con hover, toque y teclado (Tab + Enter/Espacio), se anuncia con `expanded` y respeta "reducir movimiento". La altura escala con el tamaño de letra para que el giro nunca cambie el tamaño de la caja.
+- Cuándo usarlo: para presentar la identidad de una cuenta o negocio con un dato de verificación detrás (lo usa `perfil_screen.dart`).
+- Cuándo NO usarlo: para listas de tarjetas, datos operativos (cobros, pedidos) o cuando el reverso no aporta nada; tampoco dentro de filas de alto flexible (`Spacer` necesita alto acotado).
+
+## PagoConfirmado — [tipo: componente]
+- Ruta: `lib/core/widgets/pago_confirmado.dart`
+- Qué hace: comprobante de pago aprobado con entrada en tres tiempos (cae la tarjeta, se imprime el comprobante, aparece el monto y el check) en 1.2 s, una sola vez. Formatea pesos sin `intl`, anuncia "Pago confirmado por $X" al terminar y se salta la animación con "reducir movimiento".
+- Cuándo usarlo: al cerrar un cobro CoDi/Pey o al verificar un adelanto (lo usa la demo de `pagos_screen.dart`).
+- Cuándo NO usarlo: para estados pendientes o rechazados (hay `PagoRechazado`), en pantallas sin un monto real o como reemplazo de un `SnackBar` de confirmación breve.
+
+## PagoRechazado — [tipo: componente]
+- Ruta: `lib/core/widgets/pago_rechazado.dart`
+- Qué hace: tarjeta de cobro no completado con un único gesto de sacudida (620 ms, sin bucle), el motivo en región viva y hasta dos salidas (`onReintentar`, `onRevisar`). Con "reducir movimiento" aparece ya quieta.
+- Cuándo usarlo: cuando un cobro o adelanto no se pudo verificar y hay que explicar por qué y ofrecer recuperación (lo usa la demo de `pagos_screen.dart`).
+- Cuándo NO usarlo: para errores de formulario o de red genéricos (usa el error del campo o un `SnackBar`), o cuando no hay nada que el usuario pueda corregir.
+
+## formatearPesos — [tipo: util]
+- Ruta: `lib/core/widgets/pago_confirmado.dart`
+- Qué hace: formatea un `num` como pesos mexicanos con separador de miles y dos decimales (`1250` → `$1,250.00`), redondeando a centavos y aceptando negativos. Es a mano porque `intl` no está en `pubspec.yaml`.
+- Cuándo usarlo: en cualquier texto de dinero del cliente (montos, saldos, totales de la demo de pagos).
+- Cuándo NO usarlo: para fechas o cantidades no monetarias, ni si algún día se añade `intl` (ahí conviene su `NumberFormat`).
+
+## AsistenteService — [tipo: util]
+- Ruta: `lib/config/asistente_service.dart`
+- Qué hace: cliente HTTP del asistente; ya no habla con Gemini, llama al proxy `POST /api/asistente/chat`. Se configura con `--dart-define=ASISTENTE_API_URL=<url>`, vacío = asistente apagado. Devuelve `ResultadoAsistente` con mensajes amigables para 400/429/502/503 y nunca lanza.
+- Cuándo usarlo: en cualquier pantalla que necesite chatear con el asistente Xolito (lo usan `chat_screen.dart` y `business_assistant_chat_screen.dart`).
+- Cuándo NO usarlo: para llamar directamente a un proveedor de IA (Gemini u otro) desde el cliente; esa integración vive solo en el backend.
+
 ## XoloyHeader — [tipo: componente]
 - Ruta: `lib/core/widgets/xoloy_header.dart`
 - Qué hace: barra superior con el logo, la marca "Xoloy", una etiqueta opcional del modo (`subtitulo`, p. ej. "Modo POS"), el control de letra grande (Aa) y el avatar, que cambia según el modo. La etiqueta se oculta cuando la marca no tiene hueco de sobra.

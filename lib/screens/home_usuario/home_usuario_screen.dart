@@ -61,7 +61,7 @@ class _HomeUsuarioScreenState extends ConsumerState<HomeUsuarioScreen> {
           children: [
             // ── Header ───────────────────────────────────────────────────────
             XoloyHeader(
-              onPerfilTap: () => Navigator.pushNamed(context, AppRoutes.login),
+              onPerfilTap: () => Navigator.pushNamed(context, AppRoutes.perfil),
             ),
 
             // ── Cuerpo scrollable + footer al final del scroll ───────────────
