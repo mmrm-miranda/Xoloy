@@ -88,12 +88,15 @@ class _HomeUsuarioScreenState extends ConsumerState<HomeUsuarioScreen> {
                   final mascotaAncho = mascotaAlto * 0.875;
 
                   // Tope de la ilustración de las tarjetas: se decide aquí,
-                  // con el mismo tramo de alto (440 en 1080, 360 en 900,
-                  // 140 en 768), y viaja a la tarjeta como parámetro. Así la
-                  // tarjeta no tiene umbrales propios por MediaQuery.
+                  // con el mismo tramo de alto (640 en 1080, 520 en 900,
+                  // 640 en 768/móvil), y viaja a la tarjeta como parámetro.
+                  // Así la tarjeta no tiene umbrales propios por MediaQuery.
+                  // En móvil el hueco real manda (la imagen está en Expanded);
+                  // el tope solo evita que crezca sin límite en pantallas
+                  // enormes.
                   final topeIlustracion = alto >= 950
-                      ? 440.0
-                      : (alto >= 800 ? 360.0 : 140.0);
+                      ? 640.0
+                      : (alto >= 800 ? 520.0 : 640.0);
 
 
                   return CustomScrollView(
@@ -156,8 +159,8 @@ class _HomeUsuarioScreenState extends ConsumerState<HomeUsuarioScreen> {
           ],
         ),
 
-        // ── FAB Xolito (asistente) ────────────────────────────────────────────
-        floatingActionButton: _XolitoFab(),
+        // Nota: el FAB de Xolito vuelve cuando exista la vista de detalle de
+        // una tienda o cotización; en el inicio de Usuario no se muestra.
       ),
     );
   }
@@ -594,12 +597,14 @@ const _categorias = <_CategoriaData>[
   ),
   _CategoriaData(
     titulo: 'Servicios y oficios',
-    descripcion: 'Plomeros, electricistas y reparaciones cerca de ti',
+    descripcion: 'Carpinteros, plomeros, electricistas y oficios cerca de ti',
     imagen: 'assets/servicios_u.png',
     puntos: [
+      'Carpinteros',
+      'Plomeros',
+      'Electricistas',
       'Cotiza antes de contratar',
-      'Profesionales verificados',
-      'Pagas cuando te entregan',
+      'Pago con CoDi sin comisión',
     ],
     accion: 'Explorar',
   ),
@@ -635,29 +640,3 @@ String _sinTildes(String texto) {
   return salida.toString();
 }
 
-// ── FAB Xolito ─────────────────────────────────────────────────────────────────
-class _XolitoFab extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return FloatingActionButton.extended(
-      onPressed: () {},
-      backgroundColor: XoloyColors.canyonRust,
-      foregroundColor: XoloyColors.desertBloom,
-      elevation: 4,
-      icon: Image.asset(
-        'assets/xolito.webp',
-        width: 28,
-        height: 28,
-        errorBuilder: (_, _, _) => const Icon(
-          Icons.smart_toy_outlined,
-          size: 24,
-          color: XoloyColors.desertBloom,
-        ),
-      ),
-      label: const Text(
-        'Xolito',
-        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-      ),
-    );
-  }
-}
