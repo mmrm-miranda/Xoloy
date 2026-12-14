@@ -11,7 +11,9 @@ import 'support/xoloy_test_harness.dart';
 ///
 /// `HomeTiendaScreen` no se abre desde la app en tests (la app arranca en
 /// Usuario), así que se monta directamente. Se blindan desbordes, altura del
-/// footer y ausencia de scroll en los tres viewports objetivo.
+/// footer y ausencia de scroll en los tres viewports objetivo, y además se
+/// recorren las cinco secciones operativas (Almacén, Entregas, Adelantos,
+/// Agenda, Ventas) para confirmar que cada una se pinta sin desbordes.
 void main() {
   const viewports = <Size>[
     Size(1920, 1080),
@@ -45,19 +47,67 @@ void main() {
               'desborde/constraints: ${errores.take(3).join(" | ")}',
         );
 
-        // 2. El resumen del día y los módulos se pintan.
+        // 2. El resumen del día se pinta.
         expect(
           find.text('Ventas hoy'),
           findsOneWidget,
           reason: 'El resumen del día debe verse en $etiqueta.',
         );
+
+        // 3. Las cinco píldoras de sección están presentes y Almacén (la
+        // sección inicial) muestra su tabla con la ganancia ya calculada.
+        for (final etiquetaSeccion in [
+          'Almacén',
+          'Entregas',
+          'Adelantos',
+          'Agenda',
+          'Ventas',
+        ]) {
+          expect(
+            find.text(etiquetaSeccion),
+            findsOneWidget,
+            reason: 'La píldora "$etiquetaSeccion" debe verse en $etiqueta.',
+          );
+        }
         expect(
-          find.text('ALMACÉN'),
+          find.text('Café de olla 1 kg'),
           findsOneWidget,
-          reason: 'Los módulos (título en mayúsculas) deben verse en $etiqueta.',
+          reason: 'Almacén (sección inicial) debe listar sus productos en '
+              '$etiqueta.',
+        );
+        expect(
+          find.text(r'$55.00'),
+          findsOneWidget,
+          reason: 'La ganancia unitaria calculada del café de olla '
+              '(\$140.00 - \$85.00) debe verse en $etiqueta.',
         );
 
-        // 3. Footer presente con altura compacta.
+        // 4. Cambiar a cada sección pinta su contenido propio, sin
+        // desbordes nuevos.
+        Future<void> irA(String etiquetaSeccion, Finder marcador) async {
+          await tester.tap(find.text(etiquetaSeccion));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(
+            errores,
+            isEmpty,
+            reason: 'Cambiar a "$etiquetaSeccion" desbordó en $etiqueta: '
+                '${errores.take(3).join(" | ")}',
+          );
+          expect(
+            marcador,
+            findsOneWidget,
+            reason: 'La sección "$etiquetaSeccion" debe pintar su contenido '
+                'en $etiqueta.',
+          );
+        }
+
+        await irA('Entregas', find.text('Rosa Elena Pérez'));
+        await irA('Adelantos', find.text('USR-1042'));
+        await irA('Agenda', find.text('Mañana'));
+        await irA('Ventas', find.text('V-00231'));
+
+        // 5. Footer presente con altura compacta.
         expect(
           find.byType(XoloyFooter),
           findsOneWidget,
@@ -77,7 +127,7 @@ void main() {
               '(bottom=${footer.bottom}, alto=${size.height}).',
         );
 
-        // 4. Sin scroll en escritorio.
+        // 6. Sin scroll en escritorio.
         final scroll = posicionVertical(tester);
         expect(
           scroll.maxScrollExtent,

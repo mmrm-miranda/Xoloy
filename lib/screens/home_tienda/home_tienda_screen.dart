@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/xoloy_colors.dart';
 import '../../core/providers/accesibilidad_provider.dart';
 import '../../core/providers/modo_provider.dart';
 import '../../core/router/app_router.dart';
+import '../../core/widgets/pago_confirmado.dart';
 import '../../core/widgets/xoloy_footer.dart';
 import '../../core/widgets/xoloy_header.dart';
 
-/// Inicio en Modo Tienda: resumen del día, módulos del negocio y el acceso a
-/// las reseñas, todo dentro de una sola pantalla (el scroll es solo respaldo).
+/// Inicio en Modo Tienda: resumen del día y cinco secciones operativas
+/// (Almacén, Entregas, Adelantos, Agenda, Ventas y WhatsApp), elegidas con un
+/// selector de píldoras, todo dentro de una sola pantalla (el scroll es solo
+/// respaldo).
 ///
 /// Igual que la pantalla de Usuario, el alto se resuelve con un
 /// [SliverFillRemaining]: con contenido corto el bloque se reparte el hueco y
@@ -27,6 +31,9 @@ class HomeTiendaScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
+  /// Sección operativa visible en el bloque de píldoras.
+  _SeccionTienda _seccionActiva = _SeccionTienda.almacen;
+
   @override
   Widget build(BuildContext context) {
     final letraGrande = ref.watch(letraGrandeProvider);
@@ -43,18 +50,14 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
             // ── Header unificado (mismo que Usuario) ───────────────────────
             XoloyHeader(
               subtitulo: 'Modo POS',
-              onPerfilTap: () => Navigator.pushNamed(context, AppRoutes.login),
+              onPerfilTap: () => Navigator.pushNamed(context, AppRoutes.perfil),
             ),
 
             // ── Contenido + footer al final ────────────────────────────────
             Expanded(
               child: LayoutBuilder(
                 builder: (context, limits) {
-                  // Cortes por ancho real: 3 columnas de módulos desde 1000
-                  // (2 filas, cabe en 768 de alto), 2 desde 660 y una sola en
-                  // móvil.
                   final ancho = limits.maxWidth;
-                  final columnas = ancho >= 1000 ? 3 : (ancho >= 660 ? 2 : 1);
                   final enFilas = ancho >= 720;
 
                   // Tramos por alto real del cuerpo: el bloque crece con la
@@ -70,7 +73,12 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Expanded(
-                              child: _Cuerpo(columnas: columnas, tramo: tramo),
+                              child: _Cuerpo(
+                                tramo: tramo,
+                                seccionActiva: _seccionActiva,
+                                onCambiarSeccion: (seccion) =>
+                                    setState(() => _seccionActiva = seccion),
+                              ),
                             ),
                             XoloyFooter(
                               // El ancho real lo decide el LayoutBuilder:
@@ -103,19 +111,29 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
         ),
       ),
 
-      // ── FAB Cobrar / QR ───────────────────────────────────────────────────
-      // La franja inferior del footer (72px) le deja libre el hueco, igual
-      // que en la pantalla de Usuario.
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.pushNamed(context, AppRoutes.pagos),
-        backgroundColor: XoloyColors.canyonRust,
-        foregroundColor: XoloyColors.desertBloom,
-        elevation: 4,
-        icon: const Icon(Icons.qr_code_rounded),
-        label: const Text(
-          'Cobrar / QR',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-        ),
+      // ── Xolito (si aplica) + FAB Cobrar / QR ───────────────────────────────
+      // La franja inferior del footer (72px) le deja libre el hueco al FAB;
+      // Xolito se acomoda a su izquierda en la misma franja, nunca encima.
+      floatingActionButton: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (_modoXolito(_seccionActiva) != _ModoXolito.oculto) ...[
+            _XolitoBadge(modo: _modoXolito(_seccionActiva)),
+            const SizedBox(width: 12),
+          ],
+          FloatingActionButton.extended(
+            onPressed: () => Navigator.pushNamed(context, AppRoutes.pagos),
+            backgroundColor: XoloyColors.canyonRust,
+            foregroundColor: XoloyColors.desertBloom,
+            elevation: 4,
+            icon: const Icon(Icons.qr_code_rounded),
+            label: const Text(
+              'Cobrar / QR',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -129,32 +147,18 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
 /// apretado para 1366x768 (donde no puede sobrar ni un píxel), uno intermedio
 /// para 1440x900 y uno amplio para 1920x1080 y más.
 class _Tramo {
-  /// Alto de cada tarjeta de módulo.
-  final double altoModulo;
+  /// Alto total disponible para el cuerpo de la sección activa (tabla,
+  /// lista o tarjetas), bajo el selector de píldoras.
+  final double alturaContenido;
 
-  /// Lado de la caja de la ilustración (dibujo + colchón).
-  final double cajaIcono;
+  /// Cuerpo de letra de los datos clave de cada sección (montos, ganancia,
+  /// saldo pendiente, totales): nunca por debajo de 15px.
+  final double fuenteFila;
 
-  /// Tamaño del icono de respaldo si falta el asset.
-  final double iconoInterno;
-
-  /// Cuerpo de letra del título "Módulos".
-  final double fuenteSeccion;
-
-  /// Cuerpo de letra del nombre del módulo.
-  final double fuenteNombre;
-
-  /// Cuerpo de letra del descriptor del módulo.
-  final double fuenteDesc;
-
-  /// Relleno vertical interior de la tarjeta de módulo.
-  final double padModuloV;
-
-  /// Relleno horizontal interior de la tarjeta de módulo.
-  final double padModuloH;
-
-  /// Separación entre la ilustración y el texto del módulo.
-  final double huecoIcono;
+  /// Cuerpo de letra de las etiquetas/datos secundarios de cada sección
+  /// (nombres, horas, folios, chips de estado, píldoras): nunca por debajo
+  /// de 13px.
+  final double fuenteFilaSec;
 
   /// Relleno vertical de la tarjeta de resumen.
   final double padResumenV;
@@ -178,15 +182,9 @@ class _Tramo {
   final double gap;
 
   const _Tramo({
-    required this.altoModulo,
-    required this.cajaIcono,
-    required this.iconoInterno,
-    required this.fuenteSeccion,
-    required this.fuenteNombre,
-    required this.fuenteDesc,
-    required this.padModuloV,
-    required this.padModuloH,
-    required this.huecoIcono,
+    required this.alturaContenido,
+    required this.fuenteFila,
+    required this.fuenteFilaSec,
     required this.padResumenV,
     required this.padResumenH,
     required this.iconoResumen,
@@ -198,35 +196,23 @@ class _Tramo {
 
   /// 1366x768 y móvil: el mismo alto que ya cabía sin scroll.
   static const normal = _Tramo(
-    altoModulo: 96,
-    cajaIcono: 56,
-    iconoInterno: 30,
-    fuenteSeccion: 20,
-    fuenteNombre: 15,
-    fuenteDesc: 12.5,
-    padModuloV: 10,
-    padModuloH: 14,
-    huecoIcono: 14,
+    alturaContenido: 204,
+    fuenteFila: 15,
+    fuenteFilaSec: 13,
     padResumenV: 16,
     padResumenH: 20,
     iconoResumen: 22,
     fuenteValor: 19,
-    fuenteEtiqueta: 12.5,
+    fuenteEtiqueta: 13,
     altoDivisor: 44,
     gap: 24,
   );
 
   /// 1440x900: más aire sin acercarse al límite de 768.
   static const mediano = _Tramo(
-    altoModulo: 150,
-    cajaIcono: 88,
-    iconoInterno: 44,
-    fuenteSeccion: 24,
-    fuenteNombre: 17.5,
-    fuenteDesc: 13.5,
-    padModuloV: 14,
-    padModuloH: 18,
-    huecoIcono: 18,
+    alturaContenido: 312,
+    fuenteFila: 16.5,
+    fuenteFilaSec: 14,
     padResumenV: 22,
     padResumenH: 26,
     iconoResumen: 26,
@@ -236,17 +222,11 @@ class _Tramo {
     gap: 34,
   );
 
-  /// 1920x1080 y más: el bloque llena el alto y los iconos tienen presencia.
+  /// 1920x1080 y más: el bloque llena el alto y los datos tienen presencia.
   static const grande = _Tramo(
-    altoModulo: 210,
-    cajaIcono: 128,
-    iconoInterno: 64,
-    fuenteSeccion: 28,
-    fuenteNombre: 21,
-    fuenteDesc: 15.5,
-    padModuloV: 16,
-    padModuloH: 22,
-    huecoIcono: 22,
+    alturaContenido: 432,
+    fuenteFila: 18,
+    fuenteFilaSec: 15,
     padResumenV: 30,
     padResumenH: 32,
     iconoResumen: 30,
@@ -264,25 +244,28 @@ class _Tramo {
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-//  CUERPO: resumen, módulos y reseñas
+//  CUERPO: resumen y secciones operativas
 // ════════════════════════════════════════════════════════════════════════════
 
 /// Agrupa las secciones en un bloque centrado en el alto disponible.
 /// `mainAxisSize.min` es a propósito: el bloque mide lo que mide su contenido
 /// y queda centrado, sin repartir huecos enormes entre secciones.
 class _Cuerpo extends StatelessWidget {
-  final int columnas;
   final _Tramo tramo;
-  const _Cuerpo({required this.columnas, required this.tramo});
+  final _SeccionTienda seccionActiva;
+  final ValueChanged<_SeccionTienda> onCambiarSeccion;
+  const _Cuerpo({
+    required this.tramo,
+    required this.seccionActiva,
+    required this.onCambiarSeccion,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final paddingH = columnas >= 2 ? 36.0 : 20.0;
-
     return Padding(
       // Vertical contenido a propósito: a 1366x768 el alto es justo y unos
       // píxeles de más obligan a desplazar la pantalla.
-      padding: EdgeInsets.fromLTRB(paddingH, 12, paddingH, 12),
+      padding: const EdgeInsets.fromLTRB(36, 12, 36, 12),
       child: Center(
         // 1640 y no 1360: a 1920 dejaba ~280px muertos por lado.
         child: ConstrainedBox(
@@ -293,7 +276,11 @@ class _Cuerpo extends StatelessWidget {
             children: [
               _ResumenDia(tramo: tramo),
               SizedBox(height: tramo.gap),
-              _SeccionModulos(columnas: columnas, tramo: tramo),
+              _SeccionesTienda(
+                activa: seccionActiva,
+                onCambiar: onCambiarSeccion,
+                tramo: tramo,
+              ),
             ],
           ),
         ),
@@ -310,6 +297,8 @@ class _ResumenDia extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final totalVentas = _ventas.fold<double>(0, (acc, v) => acc + v.total);
+
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: tramo.padResumenH,
@@ -326,7 +315,7 @@ class _ResumenDia extends StatelessWidget {
             child: _StatItem(
               tramo: tramo,
               label: 'Ventas hoy',
-              value: '\$0.00',
+              value: formatearPesos(totalVentas),
               icon: Icons.trending_up_rounded,
             ),
           ),
@@ -335,7 +324,7 @@ class _ResumenDia extends StatelessWidget {
             child: _StatItem(
               tramo: tramo,
               label: 'Cobros',
-              value: '0',
+              value: '${_ventas.length}',
               icon: Icons.receipt_long_rounded,
             ),
           ),
@@ -412,260 +401,1029 @@ class _Divisor extends StatelessWidget {
   }
 }
 
-// ── Módulos ──────────────────────────────────────────────────────────────────
+// ════════════════════════════════════════════════════════════════════════════
+//  SELECTOR DE SECCIONES (píldoras)
+// ════════════════════════════════════════════════════════════════════════════
 
-class _SeccionModulos extends StatelessWidget {
-  final int columnas;
+enum _SeccionTienda { almacen, entregas, adelantos, agenda, ventas }
+
+extension on _SeccionTienda {
+  String get etiqueta => switch (this) {
+    _SeccionTienda.almacen => 'Almacén',
+    _SeccionTienda.entregas => 'Entregas',
+    _SeccionTienda.adelantos => 'Adelantos',
+    _SeccionTienda.agenda => 'Agenda',
+    _SeccionTienda.ventas => 'Ventas',
+  };
+
+  IconData get icono => switch (this) {
+    _SeccionTienda.almacen => Icons.inventory_2_outlined,
+    _SeccionTienda.entregas => Icons.delivery_dining_outlined,
+    _SeccionTienda.adelantos => Icons.payments_outlined,
+    _SeccionTienda.agenda => Icons.event_outlined,
+    _SeccionTienda.ventas => Icons.receipt_long_outlined,
+  };
+}
+
+/// Selector de sección (píldoras) y, debajo, el cuerpo de la sección activa
+/// con una altura acotada por [_Tramo.alturaContenido]: así nunca hace falta
+/// un `ListView` dentro del `SliverFillRemaining(hasScrollBody: false)` de la
+/// pantalla, que lanza error de dimensiones intrínsecas.
+class _SeccionesTienda extends StatelessWidget {
+  final _SeccionTienda activa;
+  final ValueChanged<_SeccionTienda> onCambiar;
   final _Tramo tramo;
-  const _SeccionModulos({required this.columnas, required this.tramo});
+  const _SeccionesTienda({
+    required this.activa,
+    required this.onCambiar,
+    required this.tramo,
+  });
 
   @override
   Widget build(BuildContext context) {
-    // Se techa la división para que un séptimo módulo (o un cambio de
-    // breakpoint) no deje la última fila a medias ni acorte el recorrido.
-    final filas = (_modulos.length / columnas).ceil();
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Título y "Ver reseñas" en la misma fila: el acceso deja de quedar
-        // huérfano abajo a la izquierda y se lee como acción secundaria de la
-        // sección.
-        Row(
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
           children: [
-            Expanded(
-              child: Text(
-                'Módulos',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: XoloyColors.paintedMesa,
-                  fontSize: tramo.fuenteSeccion,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.2,
-                ),
+            for (final seccion in _SeccionTienda.values)
+              _PildoraSeccion(
+                seccion: seccion,
+                activa: seccion == activa,
+                tramo: tramo,
+                onTap: () => onCambiar(seccion),
               ),
-            ),
-            const SizedBox(width: 16),
-            const _BotonResenas(),
           ],
         ),
         SizedBox(height: tramo.gap / 2),
-        for (var fila = 0; fila < filas; fila++) ...[
-          if (fila > 0) const SizedBox(height: 12),
-          SizedBox(
-            height: tramo.altoModulo,
+        SizedBox(
+          height: tramo.alturaContenido,
+          child: _ContenidoSeccion(seccion: activa, tramo: tramo),
+        ),
+      ],
+    );
+  }
+}
+
+class _PildoraSeccion extends StatelessWidget {
+  final _SeccionTienda seccion;
+  final bool activa;
+  final _Tramo tramo;
+  final VoidCallback onTap;
+  const _PildoraSeccion({
+    required this.seccion,
+    required this.activa,
+    required this.tramo,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fondo = activa ? XoloyColors.paintedMesa : XoloyColors.desertLichen;
+    final frente = activa ? XoloyColors.desertBloom : XoloyColors.paintedMesa;
+
+    return Semantics(
+      button: true,
+      selected: activa,
+      label: seccion.etiqueta,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              color: fondo,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: XoloyColors.adobeRidge, width: 1.5),
+            ),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                for (var col = 0; col < columnas; col++) ...[
-                  if (col > 0) const SizedBox(width: 12),
-                  _celda(fila, col),
-                ],
+                Icon(seccion.icono, size: 18, color: frente),
+                const SizedBox(width: 8),
+                Text(
+                  seccion.etiqueta,
+                  style: TextStyle(
+                    color: frente,
+                    fontSize: tramo.fuenteFilaSec,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ContenidoSeccion extends StatelessWidget {
+  final _SeccionTienda seccion;
+  final _Tramo tramo;
+  const _ContenidoSeccion({required this.seccion, required this.tramo});
+
+  @override
+  Widget build(BuildContext context) {
+    return switch (seccion) {
+      _SeccionTienda.almacen => _SeccionAlmacen(tramo: tramo),
+      _SeccionTienda.entregas => _SeccionEntregas(tramo: tramo),
+      _SeccionTienda.adelantos => _SeccionAdelantos(tramo: tramo),
+      _SeccionTienda.agenda => _SeccionAgenda(tramo: tramo),
+      _SeccionTienda.ventas => _SeccionVentas(tramo: tramo),
+    };
+  }
+}
+
+// ── Chip de estado reutilizado por Entregas y Ventas ────────────────────────
+
+class _ChipEstado extends StatelessWidget {
+  final String texto;
+  final Color color;
+  final _Tramo tramo;
+  const _ChipEstado({
+    required this.texto,
+    required this.color,
+    required this.tramo,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color, width: 1.2),
+      ),
+      child: Text(
+        texto,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: color,
+          fontSize: tramo.fuenteFilaSec,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  1) ALMACÉN Y COSTOS
+// ════════════════════════════════════════════════════════════════════════════
+
+class _ProductoAlmacen {
+  final String nombre;
+  final int stock;
+  final double costo;
+  final double precio;
+  const _ProductoAlmacen(this.nombre, this.stock, this.costo, this.precio);
+
+  /// Ganancia por pieza: precio de venta menos costo unitario.
+  double get gananciaUnitaria => precio - costo;
+
+  /// Ganancia estimada de todo el stock actual.
+  double get gananciaTotal => gananciaUnitaria * stock;
+}
+
+const _productos = <_ProductoAlmacen>[
+  _ProductoAlmacen('Café de olla 1 kg', 24, 85.00, 140.00),
+  _ProductoAlmacen('Pan de muerto', 40, 18.00, 35.00),
+  _ProductoAlmacen('Velas artesanales', 60, 22.00, 45.00),
+  _ProductoAlmacen('Miel de abeja 500 ml', 30, 48.00, 85.00),
+  _ProductoAlmacen('Jabón artesanal de lavanda', 50, 15.00, 32.00),
+];
+
+class _SeccionAlmacen extends StatelessWidget {
+  final _Tramo tramo;
+  const _SeccionAlmacen({required this.tramo});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _filaAlmacen(
+          tramo: tramo,
+          esEncabezado: true,
+          producto: 'Producto',
+          stock: 'Stock',
+          costo: 'Costo',
+          precio: 'Precio',
+          gananciaU: 'Ganancia u.',
+          gananciaT: 'Ganancia total',
+        ),
+        for (final p in _productos)
+          Expanded(
+            child: _filaAlmacen(
+              tramo: tramo,
+              producto: p.nombre,
+              stock: '${p.stock}',
+              costo: formatearPesos(p.costo),
+              precio: formatearPesos(p.precio),
+              gananciaU: formatearPesos(p.gananciaUnitaria),
+              gananciaT: formatearPesos(p.gananciaTotal),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+Widget _filaAlmacen({
+  required _Tramo tramo,
+  required String producto,
+  required String stock,
+  required String costo,
+  required String precio,
+  required String gananciaU,
+  required String gananciaT,
+  bool esEncabezado = false,
+}) {
+  Widget celda(
+    String texto,
+    int flex, {
+    bool resaltar = false,
+    TextAlign alinear = TextAlign.left,
+  }) {
+    return Expanded(
+      flex: flex,
+      child: Text(
+        texto,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: alinear,
+        style: TextStyle(
+          color: esEncabezado
+              ? XoloyColors.paintedMesa
+              : (resaltar ? XoloyColors.canyonRust : XoloyColors.textoOscuro),
+          fontSize: (esEncabezado || !resaltar)
+              ? tramo.fuenteFilaSec
+              : tramo.fuenteFila,
+          fontWeight: esEncabezado
+              ? FontWeight.w700
+              : (resaltar ? FontWeight.w800 : FontWeight.w600),
+        ),
+      ),
+    );
+  }
+
+  return Container(
+    decoration: BoxDecoration(
+      color: esEncabezado ? XoloyColors.desertLichen : null,
+      border: Border(
+        bottom: BorderSide(
+          color: XoloyColors.adobeRidge.withValues(
+            alpha: esEncabezado ? 0.5 : 0.18,
+          ),
+          width: esEncabezado ? 1.5 : 1,
+        ),
+      ),
+    ),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    alignment: Alignment.center,
+    child: Row(
+      children: [
+        celda(producto, 3),
+        celda(stock, 1, alinear: TextAlign.center),
+        celda(costo, 2, resaltar: true),
+        celda(precio, 2, resaltar: true),
+        celda(gananciaU, 2, resaltar: true),
+        celda(gananciaT, 2, resaltar: true),
+      ],
+    ),
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  2) ENTREGAS
+// ════════════════════════════════════════════════════════════════════════════
+
+enum _EstadoEntrega { pendiente, enCamino, entregada }
+
+extension on _EstadoEntrega {
+  String get etiqueta => switch (this) {
+    _EstadoEntrega.pendiente => 'Pendiente',
+    _EstadoEntrega.enCamino => 'En camino',
+    _EstadoEntrega.entregada => 'Entregada',
+  };
+
+  Color get color => switch (this) {
+    _EstadoEntrega.pendiente => XoloyColors.sunbakedClay,
+    _EstadoEntrega.enCamino => XoloyColors.paintedMesa,
+    _EstadoEntrega.entregada => XoloyColors.sagebrush,
+  };
+}
+
+class _Entrega {
+  final String cliente;
+  final String direccion;
+  final String hora;
+  final _EstadoEntrega estado;
+  const _Entrega(this.cliente, this.direccion, this.hora, this.estado);
+}
+
+const _entregas = <_Entrega>[
+  _Entrega(
+    'Rosa Elena Pérez',
+    'Av. Juárez 215, Centro',
+    '11:30',
+    _EstadoEntrega.pendiente,
+  ),
+  _Entrega(
+    'Miguel Ángel Torres',
+    'Calle Hidalgo 48, Barrio Alto',
+    '13:00',
+    _EstadoEntrega.enCamino,
+  ),
+  _Entrega(
+    'Lucía Fernández',
+    'Privada del Roble 12',
+    '09:15',
+    _EstadoEntrega.entregada,
+  ),
+  _Entrega(
+    'Jorge Iván Soto',
+    'Camino Real 88, San Pedro',
+    '15:45',
+    _EstadoEntrega.pendiente,
+  ),
+];
+
+class _SeccionEntregas extends StatelessWidget {
+  final _Tramo tramo;
+  const _SeccionEntregas({required this.tramo});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final e in _entregas)
+          Expanded(child: _filaEntrega(tramo: tramo, entrega: e)),
+      ],
+    );
+  }
+}
+
+Widget _filaEntrega({required _Tramo tramo, required _Entrega entrega}) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+    decoration: BoxDecoration(
+      border: Border(
+        bottom: BorderSide(color: XoloyColors.adobeRidge.withValues(alpha: 0.18)),
+      ),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          flex: 3,
+          child: Text(
+            entrega.cliente,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: tramo.fuenteFilaSec,
+              fontWeight: FontWeight.w700,
+              color: XoloyColors.textoOscuro,
+            ),
+          ),
+        ),
+        Expanded(
+          flex: 4,
+          child: Text(
+            entrega.direccion,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: tramo.fuenteFilaSec,
+              color: XoloyColors.adobeRidge,
+            ),
+          ),
+        ),
+        Expanded(
+          flex: 1,
+          child: Text(
+            entrega.hora,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: tramo.fuenteFilaSec,
+              color: XoloyColors.paintedMesa,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _ChipEstado(
+          texto: entrega.estado.etiqueta,
+          color: entrega.estado.color,
+          tramo: tramo,
+        ),
+      ],
+    ),
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  3) ADELANTOS
+// ════════════════════════════════════════════════════════════════════════════
+
+class _Adelanto {
+  final String usuarioId;
+  final String concepto;
+  final double acordado;
+  final double recibido;
+  final bool pendienteVerificar;
+  const _Adelanto(
+    this.usuarioId,
+    this.concepto,
+    this.acordado,
+    this.recibido,
+    this.pendienteVerificar,
+  );
+
+  /// Lo que falta por cobrar de este adelanto.
+  double get saldoPendiente => acordado - recibido;
+}
+
+const _adelantos = <_Adelanto>[
+  _Adelanto('USR-1042', 'Pastel de bodas 3 pisos', 1200.00, 600.00, true),
+  _Adelanto('USR-0876', 'Encargo velas aromáticas x20', 350.00, 350.00, false),
+  _Adelanto('USR-1210', 'Café de olla, pedido especial', 500.00, 200.00, true),
+];
+
+bool get _hayAdelantoPendiente => _adelantos.any((a) => a.pendienteVerificar);
+
+class _SeccionAdelantos extends StatelessWidget {
+  final _Tramo tramo;
+  const _SeccionAdelantos({required this.tramo});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final a in _adelantos)
+          Expanded(child: _filaAdelanto(tramo: tramo, adelanto: a)),
+      ],
+    );
+  }
+}
+
+Widget _etiquetaMonto(
+  String etiqueta,
+  String monto,
+  _Tramo tramo, {
+  bool resaltar = false,
+}) {
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        etiqueta,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: tramo.fuenteFilaSec, color: XoloyColors.grisXolo),
+      ),
+      Text(
+        monto,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: resaltar ? tramo.fuenteFila : tramo.fuenteFilaSec,
+          fontWeight: resaltar ? FontWeight.w800 : FontWeight.w700,
+          color: resaltar ? XoloyColors.canyonRust : XoloyColors.textoOscuro,
+        ),
+      ),
+    ],
+  );
+}
+
+Widget _filaAdelanto({required _Tramo tramo, required _Adelanto adelanto}) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+    decoration: BoxDecoration(
+      color: adelanto.pendienteVerificar
+          ? XoloyColors.sunbakedClay.withValues(alpha: 0.16)
+          : null,
+      border: Border(
+        bottom: BorderSide(color: XoloyColors.adobeRidge.withValues(alpha: 0.18)),
+      ),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          flex: 3,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                adelanto.usuarioId,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: tramo.fuenteFilaSec,
+                  fontWeight: FontWeight.w800,
+                  color: XoloyColors.paintedMesa,
+                ),
+              ),
+              Text(
+                adelanto.concepto,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: tramo.fuenteFilaSec,
+                  color: XoloyColors.adobeRidge,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          flex: 2,
+          child: _etiquetaMonto('Acordado', formatearPesos(adelanto.acordado), tramo),
+        ),
+        Expanded(
+          flex: 2,
+          child: _etiquetaMonto('Recibido', formatearPesos(adelanto.recibido), tramo),
+        ),
+        Expanded(
+          flex: 2,
+          child: _etiquetaMonto(
+            'Saldo',
+            formatearPesos(adelanto.saldoPendiente),
+            tramo,
+            resaltar: true,
+          ),
+        ),
+        if (adelanto.pendienteVerificar) ...[
+          const SizedBox(width: 8),
+          _ChipEstado(
+            texto: 'Por verificar',
+            color: XoloyColors.canyonRust,
+            tramo: tramo,
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  4) AGENDA
+// ════════════════════════════════════════════════════════════════════════════
+
+class _EventoAgenda {
+  final String fecha;
+  final String franja;
+  final String titulo;
+  final String cliente;
+  const _EventoAgenda(this.fecha, this.franja, this.titulo, this.cliente);
+}
+
+const _agenda = <_EventoAgenda>[
+  _EventoAgenda('Hoy', '10:00–12:00', 'Entrega café de olla', 'Rosa Elena Pérez'),
+  _EventoAgenda(
+    'Hoy',
+    '16:00–17:00',
+    'Recoger velas en tienda',
+    'Miguel Ángel Torres',
+  ),
+  _EventoAgenda(
+    'Mañana',
+    '09:00–10:00',
+    'Entrega pastel de bodas',
+    'Lucía Fernández',
+  ),
+  _EventoAgenda(
+    'Mañana',
+    '16:00–18:00',
+    'Cotización de carpintería',
+    'Jorge Iván Soto',
+  ),
+];
+
+class _SeccionAgenda extends StatelessWidget {
+  final _Tramo tramo;
+  const _SeccionAgenda({required this.tramo});
+
+  @override
+  Widget build(BuildContext context) {
+    final grupos = <String, List<_EventoAgenda>>{};
+    for (final evento in _agenda) {
+      grupos.putIfAbsent(evento.fecha, () => []).add(evento);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final fecha in grupos.keys) ...[
+          Text(
+            fecha,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: tramo.fuenteFilaSec,
+              fontWeight: FontWeight.w800,
+              color: XoloyColors.paintedMesa,
+              letterSpacing: 0.3,
+            ),
+          ),
+          for (final evento in grupos[fecha]!)
+            Expanded(child: _filaAgenda(tramo: tramo, evento: evento)),
         ],
       ],
     );
   }
+}
 
-  /// Celda de la rejilla acotada a [_modulos].
-  ///
-  /// Si el número de módulos no es divisible por [columnas] (p. ej. al añadir
-  /// un séptimo módulo), la última fila deja un hueco vacío con el mismo ancho
-  /// de columna: no se accede fuera de rango y el último tile no se estira
-  /// ni aparecen celdas raras.
-  Widget _celda(int fila, int col) {
-    final indice = fila * columnas + col;
-    if (indice >= _modulos.length) {
-      return const Expanded(child: SizedBox.shrink());
-    }
-    return Expanded(
-      child: _ModuloTile(data: _modulos[indice], tramo: tramo),
+Widget _filaAgenda({required _Tramo tramo, required _EventoAgenda evento}) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+    alignment: Alignment.centerLeft,
+    child: Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: XoloyColors.desertOasis.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            evento.franja,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: tramo.fuenteFilaSec,
+              fontWeight: FontWeight.w700,
+              color: XoloyColors.paintedMesa,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            '${evento.titulo} · ${evento.cliente}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: tramo.fuenteFilaSec,
+              color: XoloyColors.textoOscuro,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  5) VENTAS Y WHATSAPP
+// ════════════════════════════════════════════════════════════════════════════
+
+enum _EstadoVenta { cotizada, pagada, pendientePago }
+
+extension on _EstadoVenta {
+  String get etiqueta => switch (this) {
+    _EstadoVenta.cotizada => 'Cotizada',
+    _EstadoVenta.pagada => 'Pagada',
+    _EstadoVenta.pendientePago => 'Pendiente de pago',
+  };
+
+  Color get color => switch (this) {
+    _EstadoVenta.cotizada => XoloyColors.paintedMesa,
+    _EstadoVenta.pagada => XoloyColors.sagebrush,
+    _EstadoVenta.pendientePago => XoloyColors.sunbakedClay,
+  };
+}
+
+class _Venta {
+  final String folio;
+  final String cliente;
+
+  /// Dígitos del teléfono en formato wa.me: "52" + 10 dígitos, sin signos.
+  final String telefono;
+  final double total;
+  final _EstadoVenta estado;
+  const _Venta(
+    this.folio,
+    this.cliente,
+    this.telefono,
+    this.total,
+    this.estado,
+  );
+}
+
+const _ventas = <_Venta>[
+  _Venta('V-00231', 'Carlos Jiménez', '525512345678', 340.00, _EstadoVenta.pagada),
+  _Venta(
+    'V-00232',
+    'Ana Lucía Ramos',
+    '525587654321',
+    1200.00,
+    _EstadoVenta.cotizada,
+  ),
+  _Venta(
+    'V-00233',
+    'Jorge Iván Soto',
+    '525598765432',
+    180.00,
+    _EstadoVenta.pendientePago,
+  ),
+];
+
+bool get _hayEntregaDelDia =>
+    _entregas.any((e) => e.estado != _EstadoEntrega.entregada);
+
+/// Arma el enlace de WhatsApp con el resumen de la venta ya codificado para
+/// URL. No se abre con `url_launcher` (no está aprobado): se copia al
+/// portapapeles y el negocio lo pega donde quiera.
+// TODO(whatsapp): abrir con url_launcher cuando se apruebe la dependencia.
+String _construirEnlaceWhatsApp(_Venta venta) {
+  final mensaje =
+      'Hola ${venta.cliente}, tu venta con folio ${venta.folio} por '
+      '${formatearPesos(venta.total)} está "${venta.estado.etiqueta}". '
+      '¡Gracias por tu compra en Xoloy!';
+  return 'https://wa.me/${venta.telefono}?text=${Uri.encodeComponent(mensaje)}';
+}
+
+String _formatearTelefono(String digitos) {
+  if (digitos.length != 12) return digitos;
+  return '+${digitos.substring(0, 2)} ${digitos.substring(2, 4)} '
+      '${digitos.substring(4, 8)} ${digitos.substring(8, 12)}';
+}
+
+class _SeccionVentas extends StatelessWidget {
+  final _Tramo tramo;
+  const _SeccionVentas({required this.tramo});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final v in _ventas)
+          Expanded(child: _filaVenta(tramo: tramo, venta: v)),
+      ],
     );
   }
 }
 
-class _ModData {
-  final String label;
-  final String descripcion;
-  final String image;
-  final IconData icon;
-  const _ModData(this.label, this.descripcion, this.image, this.icon);
+Widget _filaVenta({required _Tramo tramo, required _Venta venta}) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+    decoration: BoxDecoration(
+      border: Border(
+        bottom: BorderSide(color: XoloyColors.adobeRidge.withValues(alpha: 0.18)),
+      ),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          flex: 2,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                venta.cliente,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: tramo.fuenteFilaSec,
+                  fontWeight: FontWeight.w700,
+                  color: XoloyColors.textoOscuro,
+                ),
+              ),
+              Text(
+                venta.folio,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: tramo.fuenteFilaSec, color: XoloyColors.grisXolo),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          flex: 2,
+          child: Text(
+            _formatearTelefono(venta.telefono),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: tramo.fuenteFilaSec, color: XoloyColors.adobeRidge),
+          ),
+        ),
+        Expanded(
+          flex: 1,
+          child: Text(
+            formatearPesos(venta.total),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: tramo.fuenteFila,
+              fontWeight: FontWeight.w800,
+              color: XoloyColors.canyonRust,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _ChipEstado(texto: venta.estado.etiqueta, color: venta.estado.color, tramo: tramo),
+        const SizedBox(width: 8),
+        _BotonCopiarWhatsApp(venta: venta),
+      ],
+    ),
+  );
 }
 
-const _modulos = <_ModData>[
-  _ModData(
-    'Almacén',
-    'Insumos y existencias',
-    'assets/almacen_t.png',
-    Icons.inventory_2_outlined,
-  ),
-  _ModData(
-    'Manualidades',
-    'Piezas hechas a mano',
-    'assets/manualidades_t.png',
-    Icons.brush_outlined,
-  ),
-  _ModData(
-    'Miscelánea',
-    'Productos sueltos y novedades',
-    'assets/miselania_t.png',
-    Icons.shopping_bag_outlined,
-  ),
-  _ModData(
-    'Repartidor',
-    'Entregas y rutas del día',
-    'assets/repartidor_t.png',
-    Icons.delivery_dining_outlined,
-  ),
-  _ModData(
-    'Repostería',
-    'Pedidos de pastelería',
-    'assets/repostero_t.png',
-    Icons.cake_outlined,
-  ),
-  _ModData(
-    'Servicios',
-    'Trabajos y cotizaciones',
-    'assets/servicios_t.png',
-    Icons.build_outlined,
-  ),
-];
+class _BotonCopiarWhatsApp extends StatelessWidget {
+  final _Venta venta;
+  const _BotonCopiarWhatsApp({required this.venta});
 
-/// Tarjeta de módulo con el lenguaje visual de `XoloyLugarCard`: mismo fondo
-/// desertLichen, borde adobeRidge de 1.5, radio 18, título en mayúsculas con
-/// relieve y una segunda línea de apoyo.
-///
-/// No reutiliza `XoloyLugarCard` porque esa tarjeta exige alto acotado (usa
-/// `Expanded` y `AnimatedSize`) y abre un panel de detalle con puntos y botón:
-/// para una rejilla de seis módulos queda apretada y con demasiada mecánica.
-///
-/// Es estática a propósito: conserva el borde y la sombra de reposo de las
-/// tarjetas cliqueables, pero no tiene hover, cursor de clic ni `onTap`, para
-/// no prometer una interacción que todavía no existe.
-// TODO(catalogo): convertir en InkWell con onTap + Semantics(button: true)
-// cuando exista la ruta de catálogo de cada módulo. No inventar navegación.
-class _ModuloTile extends StatelessWidget {
-  final _ModData data;
-  final _Tramo tramo;
-  const _ModuloTile({required this.data, required this.tramo});
+  Future<void> _copiar(BuildContext context) async {
+    final enlace = _construirEnlaceWhatsApp(venta);
+    await Clipboard.setData(ClipboardData(text: enlace));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Enlace de WhatsApp copiado')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final radioCaja = tramo.cajaIcono * 0.25;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: XoloyColors.desertLichen,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: XoloyColors.adobeRidge, width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: XoloyColors.canyonRust.withValues(alpha: 0.08),
-            blurRadius: 6,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: tramo.padModuloH,
-          vertical: tramo.padModuloV,
-        ),
-        child: Row(
-          children: [
-            // Ilustración del módulo (assets _t), con el dibujo al doble en
-            // pantallas grandes en vez de una mota de 40px.
-            Container(
-              width: tramo.cajaIcono,
-              height: tramo.cajaIcono,
-              padding: EdgeInsets.all(tramo.cajaIcono * 0.11),
-              decoration: BoxDecoration(
-                color: XoloyColors.desertBloom,
-                borderRadius: BorderRadius.circular(radioCaja),
-                border: Border.all(
-                  color: XoloyColors.adobeRidge.withValues(alpha: 0.35),
-                  width: 1,
-                ),
-              ),
-              child: Image.asset(
-                data.image,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => Icon(
-                  data.icon,
-                  size: tramo.iconoInterno,
-                  color: XoloyColors.paintedMesa,
-                ),
-              ),
+    return Tooltip(
+      message: 'Copiar enlace de WhatsApp',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _copiar(context),
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 36),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: XoloyColors.sagebrush.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: XoloyColors.sagebrush, width: 1.2),
             ),
-            SizedBox(width: tramo.huecoIcono),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    data.label.toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: XoloyColors.paintedMesa,
-                      fontSize: tramo.fuenteNombre,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
-                      height: 1.1,
-                      shadows: [
-                        Shadow(
-                          color: XoloyColors.adobeRidge.withValues(alpha: 0.5),
-                          offset: const Offset(1.2, 1.2),
-                          blurRadius: 0,
-                        ),
-                      ],
+            child: const Icon(
+              Icons.link_rounded,
+              size: 18,
+              color: XoloyColors.sagebrush,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  XOLITO EN MODO TIENDA
+// ════════════════════════════════════════════════════════════════════════════
+
+enum _ModoXolito { completo, discreto, oculto }
+
+/// Xolito solo tiene algo que hacer en Ventas/Adelantos (verificar un
+/// adelanto, mandar un comprobante) o cuando hay un pendiente operativo del
+/// día; en Almacén/Entregas/Agenda se oculta o se reduce a un punto
+/// discreto para no distraer con una mascota sin tarea.
+_ModoXolito _modoXolito(_SeccionTienda seccion) {
+  if (seccion == _SeccionTienda.ventas || seccion == _SeccionTienda.adelantos) {
+    return _ModoXolito.completo;
+  }
+  if (_hayAdelantoPendiente || _hayEntregaDelDia) {
+    return _ModoXolito.discreto;
+  }
+  return _ModoXolito.oculto;
+}
+
+// TODO(asistente): abrir el chat de Xolito cuando exista la pantalla.
+void _mostrarAvisoXolito(BuildContext context, String mensaje) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensaje)));
+}
+
+/// Badge de Xolito: imagen + "Xolito" en modo completo, un círculo pequeño
+/// con punto de aviso en modo discreto. El ancho máximo de 170 más el texto
+/// en `Flexible` con una sola línea garantiza que nunca se desborda, ni con
+/// letra grande ni en pantallas angostas (ahí además se reduce a solo
+/// icono).
+class _XolitoBadge extends StatelessWidget {
+  final _ModoXolito modo;
+  const _XolitoBadge({required this.modo});
+
+  @override
+  Widget build(BuildContext context) {
+    if (modo == _ModoXolito.oculto) return const SizedBox.shrink();
+
+    final anchoPantalla = MediaQuery.sizeOf(context).width;
+    final esDiscreto = modo == _ModoXolito.discreto;
+    final soloIcono = esDiscreto || anchoPantalla < 480;
+    final lado = esDiscreto ? 40.0 : 48.0;
+    final pendiente = _hayAdelantoPendiente || _hayEntregaDelDia;
+
+    final mensaje = _hayAdelantoPendiente
+        ? 'Tienes adelantos por verificar'
+        : (_hayEntregaDelDia
+              ? 'Hay entregas pendientes hoy'
+              : '¡Hola! Soy Xolito, tu asistente');
+
+    final imagen = Image.asset(
+      'assets/xolito.webp',
+      width: lado * 0.6,
+      height: lado * 0.6,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) =>
+          Icon(Icons.pets_rounded, size: lado * 0.55, color: XoloyColors.paintedMesa),
+    );
+
+    final Widget contenido = soloIcono
+        ? SizedBox(
+            width: lado,
+            height: lado,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Center(child: imagen),
+                if (pendiente)
+                  Positioned(
+                    top: -2,
+                    right: -2,
+                    child: Container(
+                      width: 12,
+                      height: 12,
+                      decoration: const BoxDecoration(
+                        color: XoloyColors.canyonRust,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    data.descripcion,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: XoloyColors.adobeRidge,
-                      fontSize: tramo.fuenteDesc,
-                      height: 1.25,
+              ],
+            ),
+          )
+        : ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 170),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  imagen,
+                  const SizedBox(width: 8),
+                  const Flexible(
+                    child: Text(
+                      'Xolito',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: XoloyColors.paintedMesa,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-          ],
+          );
+
+    return Tooltip(
+      message: mensaje,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: () => _mostrarAvisoXolito(context, mensaje),
+          child: Container(
+            height: lado,
+            decoration: BoxDecoration(
+              color: XoloyColors.tarjetaClara,
+              shape: soloIcono ? BoxShape.circle : BoxShape.rectangle,
+              borderRadius: soloIcono ? null : BorderRadius.circular(lado / 2),
+              border: Border.all(color: XoloyColors.adobeRidge, width: 1.5),
+              boxShadow: [
+                BoxShadow(
+                  color: XoloyColors.canyonRust.withValues(alpha: 0.12),
+                  blurRadius: 5,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: contenido,
+          ),
         ),
-      ),
-    );
-  }
-}
-
-/// Acción secundaria de la sección de módulos. No se repite "Cobrar" aquí (es
-/// el FAB) ni el mapa ni el cambio de modo (viven en el footer).
-class _BotonResenas extends StatelessWidget {
-  const _BotonResenas();
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: () => Navigator.pushNamed(context, AppRoutes.resenas),
-      icon: const Icon(Icons.star_outline_rounded, size: 22),
-      label: const Text('Ver reseñas'),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: XoloyColors.paintedMesa,
-        side: const BorderSide(color: XoloyColors.paintedMesa, width: 1.5),
-        // Ancho acotado: el tema usa Size.fromHeight(52) y el botón se saldría
-        // de la fila.
-        minimumSize: const Size(64, 52),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
     );
   }
