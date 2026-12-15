@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xoloy/core/theme/xoloy_theme.dart';
-import 'package:xoloy/core/widgets/xoloy_footer.dart';
+import 'package:xoloy/core/widgets/xoloy_sidebar.dart';
 import 'package:xoloy/screens/home_tienda/home_tienda_screen.dart';
 
 import 'support/xoloy_test_harness.dart';
@@ -10,10 +10,13 @@ import 'support/xoloy_test_harness.dart';
 /// Regresión del rediseño de Modo Tienda en escritorio.
 ///
 /// `HomeTiendaScreen` no se abre desde la app en tests (la app arranca en
-/// Usuario), así que se monta directamente. Se blindan desbordes, altura del
-/// footer y ausencia de scroll en los tres viewports objetivo, y además se
-/// recorren las cinco secciones operativas (Almacén, Entregas, Adelantos,
-/// Agenda, Ventas) para confirmar que cada una se pinta sin desbordes.
+/// Usuario), así que se monta directamente. Se blindan desbordes y ausencia
+/// de scroll en los tres viewports objetivo, y además se recorren las cinco
+/// secciones operativas (Almacén, Entregas, Adelantos, Agenda, Ventas) para
+/// confirmar que cada una se pinta sin desbordes. Desde que el
+/// header/footer horizontales pasaron a [XoloySidebar] en escritorio
+/// (≥1100px), estos tres viewports —todos por encima del corte— deben
+/// mostrar el sidebar a todo el alto en vez del footer horizontal.
 void main() {
   const viewports = <Size>[
     Size(1920, 1080),
@@ -25,7 +28,7 @@ void main() {
     final etiqueta = '${size.width.toInt()}x${size.height.toInt()}';
 
     testWidgets(
-      'HomeTienda en escritorio $etiqueta: sin desbordes, footer ~150 y sin scroll',
+      'HomeTienda en escritorio $etiqueta: sin desbordes, sidebar a todo el alto y sin scroll',
       (tester) async {
         await fijarViewport(tester, size);
 
@@ -107,24 +110,25 @@ void main() {
         await irA('Agenda', find.text('Mañana'));
         await irA('Ventas', find.text('V-00231'));
 
-        // 5. Footer presente con altura compacta.
+        // 5. Sidebar vertical presente, a todo el alto, en vez del footer
+        // horizontal (que a este ancho ya no aplica).
         expect(
-          find.byType(XoloyFooter),
+          find.byType(XoloySidebar),
           findsOneWidget,
-          reason: 'El footer compacto debe estar presente en $etiqueta.',
+          reason: 'El sidebar vertical debe estar presente en $etiqueta '
+              '(≥1100px ya no usa header/footer horizontales).',
         );
-        final footer = tester.getRect(find.byType(XoloyFooter));
+        final sidebar = tester.getRect(find.byType(XoloySidebar));
         expect(
-          footer.height,
-          inInclusiveRange(120, 200),
-          reason: 'El footer mide ${footer.height}px en $etiqueta; debe rondar '
-              '150px y no volver a los 276+ del bug histórico.',
+          sidebar.width,
+          XoloySidebar.ancho,
+          reason: 'El sidebar debe conservar su ancho fijo en $etiqueta.',
         );
         expect(
-          (size.height - footer.bottom).abs(),
-          lessThan(2),
-          reason: 'El footer debe terminar al fondo de la pantalla en $etiqueta '
-              '(bottom=${footer.bottom}, alto=${size.height}).',
+          sidebar.height,
+          size.height,
+          reason: 'El sidebar debe ocupar todo el alto de la pantalla en '
+              '$etiqueta (alto=${sidebar.height}, pantalla=${size.height}).',
         );
 
         // 6. Sin scroll en escritorio.

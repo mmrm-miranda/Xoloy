@@ -9,6 +9,7 @@ import '../../core/router/app_router.dart';
 import '../../core/widgets/pago_confirmado.dart';
 import '../../core/widgets/xoloy_footer.dart';
 import '../../core/widgets/xoloy_header.dart';
+import '../../core/widgets/xoloy_sidebar.dart';
 
 /// Inicio en Modo Tienda: resumen del día y secciones operativas (Almacén,
 /// Entregas, Adelantos, Agenda, Ventas), elegidas con un selector de
@@ -37,6 +38,22 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
   /// Sección operativa visible en el bloque de píldoras.
   _SeccionTienda _seccionActiva = _SeccionTienda.almacen;
 
+  /// Desde este ancho de pantalla la navegación pasa de header+footer
+  /// horizontales a un [XoloySidebar] vertical fijo a la izquierda. Mismo
+  /// umbral que Modo Usuario, ver [XoloySidebar].
+  static const double _corteSidebar = 1100;
+
+  void _irAPerfil(BuildContext context) =>
+      Navigator.pushNamed(context, AppRoutes.perfil);
+
+  void _irAMapa(BuildContext context) =>
+      Navigator.pushNamed(context, AppRoutes.mapa);
+
+  void _cambiarAModoUsuario(BuildContext context) {
+    ref.read(modoTiendaProvider.notifier).setUsuario();
+    Navigator.pushReplacementNamed(context, AppRoutes.homeUsuario);
+  }
+
   @override
   Widget build(BuildContext context) {
     final letraGrande = ref.watch(letraGrandeProvider);
@@ -55,74 +72,54 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
     return Scaffold(
       backgroundColor: XoloyColors.desertBloom,
       // El control "Aa" del header escala la letra, igual que en Usuario.
+      // LayoutBuilder (no MediaQuery) decide sidebar vs. header+footer: en
+      // tests MediaQuery vale 800x600 fijo y el sidebar nunca se activaría.
       body: MediaQuery(
         data: MediaQuery.of(
           context,
         ).copyWith(textScaler: TextScaler.linear(getTextScale(letraGrande))),
-        child: Column(
-          children: [
-            // ── Header unificado (mismo que Usuario) ───────────────────────
-            XoloyHeader(
-              subtitulo: 'Modo POS',
-              onPerfilTap: () => Navigator.pushNamed(context, AppRoutes.perfil),
-            ),
+        child: LayoutBuilder(
+          builder: (context, outerLimits) {
+            final usarSidebar = outerLimits.maxWidth >= _corteSidebar;
 
-            // ── Contenido + footer al final ────────────────────────────────
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, limits) {
-                  final ancho = limits.maxWidth;
-                  final enFilas = ancho >= 720;
+            if (usarSidebar) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  XoloySidebar(
+                    esTienda: true,
+                    onPerfilTap: () => _irAPerfil(context),
+                    onMapa: () => _irAMapa(context),
+                    onCambiarModo: () => _cambiarAModoUsuario(context),
+                  ),
+                  Expanded(
+                    child: _cuerpoConScroll(
+                      seccionMostrada: seccionMostrada,
+                      tieneReservas: tieneReservas,
+                      incluirFooter: false,
+                    ),
+                  ),
+                ],
+              );
+            }
 
-                  // Tramos por alto real del cuerpo: el bloque crece con la
-                  // pantalla en vez de dejar el aire en los márgenes.
-                  final tramo = _Tramo.porAlto(limits.maxHeight);
-
-                  return CustomScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    slivers: [
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: _Cuerpo(
-                                tramo: tramo,
-                                seccionActiva: seccionMostrada,
-                                tieneReservas: tieneReservas,
-                                onCambiarSeccion: (seccion) =>
-                                    setState(() => _seccionActiva = seccion),
-                              ),
-                            ),
-                            XoloyFooter(
-                              // El ancho real lo decide el LayoutBuilder:
-                              // MediaQuery puede no coincidir con el cuerpo
-                              // (en tests viene de la ventana, no del lienzo).
-                              esAncho: enFilas,
-                              ancho: ancho,
-                              esTienda: true,
-                              onCambiarModo: () {
-                                ref
-                                    .read(modoTiendaProvider.notifier)
-                                    .setUsuario();
-                                Navigator.pushReplacementNamed(
-                                  context,
-                                  AppRoutes.homeUsuario,
-                                );
-                              },
-                              onMapa: () =>
-                                  Navigator.pushNamed(context, AppRoutes.mapa),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ],
+            return Column(
+              children: [
+                // ── Header unificado (mismo que Usuario) ─────────────────
+                XoloyHeader(
+                  subtitulo: 'Modo POS',
+                  onPerfilTap: () => _irAPerfil(context),
+                ),
+                Expanded(
+                  child: _cuerpoConScroll(
+                    seccionMostrada: seccionMostrada,
+                    tieneReservas: tieneReservas,
+                    incluirFooter: true,
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
 
@@ -150,6 +147,61 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  /// Cuerpo scrollable (resumen del día + secciones operativas), con el
+  /// footer al final del scroll cuando la pantalla usa header horizontal
+  /// ([incluirFooter]); con [XoloySidebar] el footer no aplica, sus accesos
+  /// ya viven en el sidebar.
+  Widget _cuerpoConScroll({
+    required _SeccionTienda seccionMostrada,
+    required bool tieneReservas,
+    required bool incluirFooter,
+  }) {
+    return LayoutBuilder(
+      builder: (context, limits) {
+        final ancho = limits.maxWidth;
+        final enFilas = ancho >= 720;
+
+        // Tramos por alto real del cuerpo: el bloque crece con la
+        // pantalla en vez de dejar el aire en los márgenes.
+        final tramo = _Tramo.porAlto(limits.maxHeight);
+
+        return CustomScrollView(
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _Cuerpo(
+                      tramo: tramo,
+                      seccionActiva: seccionMostrada,
+                      tieneReservas: tieneReservas,
+                      onCambiarSeccion: (seccion) =>
+                          setState(() => _seccionActiva = seccion),
+                    ),
+                  ),
+                  if (incluirFooter)
+                    XoloyFooter(
+                      // El ancho real lo decide el LayoutBuilder:
+                      // MediaQuery puede no coincidir con el cuerpo
+                      // (en tests viene de la ventana, no del lienzo).
+                      esAncho: enFilas,
+                      ancho: ancho,
+                      esTienda: true,
+                      onCambiarModo: () => _cambiarAModoUsuario(context),
+                      onMapa: () => _irAMapa(context),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

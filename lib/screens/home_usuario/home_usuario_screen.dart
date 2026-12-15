@@ -7,6 +7,7 @@ import '../../core/router/app_router.dart';
 import '../../core/widgets/xoloy_header.dart';
 import '../../core/widgets/xoloy_footer.dart';
 import '../../core/widgets/xoloy_lugar_card.dart';
+import '../../core/widgets/xoloy_sidebar.dart';
 
 /// Pantalla de inicio en Modo Usuario: saludo, buscador real que filtra las
 /// categorías y tarjetas expandibles, con la mascota sola a la izquierda.
@@ -46,6 +47,21 @@ class _HomeUsuarioScreenState extends ConsumerState<HomeUsuarioScreen> {
     super.dispose();
   }
 
+  /// Desde este ancho de pantalla la navegación pasa de header+footer
+  /// horizontales a un [XoloySidebar] vertical fijo a la izquierda, como en
+  /// apps de escritorio. Coincide con el umbral que ya usaba el cuerpo para
+  /// dedicarle su propia columna a la mascota: a partir de ahí ya se
+  /// considera "escritorio ancho". Por debajo, la pila de móvil/tablet
+  /// (header arriba, footer al final del scroll) sigue igual.
+  static const double _corteSidebar = 1100;
+
+  void _irAPerfil() => Navigator.pushNamed(context, AppRoutes.perfil);
+
+  void _cambiarAModoTienda() {
+    ref.read(modoTiendaProvider.notifier).setTienda();
+    Navigator.pushReplacementNamed(context, AppRoutes.homeTienda);
+  }
+
   @override
   Widget build(BuildContext context) {
     final letraGrande = ref.watch(letraGrandeProvider);
@@ -57,111 +73,127 @@ class _HomeUsuarioScreenState extends ConsumerState<HomeUsuarioScreen> {
       ).copyWith(textScaler: TextScaler.linear(textScale)),
       child: Scaffold(
         backgroundColor: XoloyColors.desertBloom,
-        body: Column(
-          children: [
-            // ── Header ───────────────────────────────────────────────────────
-            XoloyHeader(
-              onPerfilTap: () => Navigator.pushNamed(context, AppRoutes.perfil),
-            ),
-
-            // ── Cuerpo scrollable + footer al final del scroll ───────────────
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, limits) {
-                  // Corte por ancho real del cuerpo: ≥1100 deja la mascota en
-                  // su propia columna; ≥720 pone las tarjetas en fila.
-                  final esAncho = limits.maxWidth >= 1100;
-                  final enFila = limits.maxWidth >= 720;
-                  final tarjetas = _categoriasFiltradas();
-
-                  // Tramos por alto real del cuerpo: en monitores grandes las
-                  // tarjetas y la mascota crecen para aprovechar el alto, en
-                  // vez de dejar el sobrante como aire en los márgenes. En
-                  // 1366x768 se quedan como estaban (400 y 210x240).
-                  final alto = limits.maxHeight;
-                  final altoTarjetas = alto >= 950
-                      ? 520.0
-                      : (alto >= 800 ? 430.0 : 400.0);
-                  final mascotaAlto = alto >= 950
-                      ? 300.0
-                      : (alto >= 800 ? 265.0 : 240.0);
-                  final mascotaAncho = mascotaAlto * 0.875;
-
-                  // Tope de la ilustración de las tarjetas: se decide aquí,
-                  // con el mismo tramo de alto (640 en 1080, 520 en 900,
-                  // 640 en 768/móvil), y viaja a la tarjeta como parámetro.
-                  // Así la tarjeta no tiene umbrales propios por MediaQuery.
-                  // En móvil el hueco real manda (la imagen está en Expanded);
-                  // el tope solo evita que crezca sin límite en pantallas
-                  // enormes.
-                  final topeIlustracion = alto >= 950
-                      ? 640.0
-                      : (alto >= 800 ? 520.0 : 640.0);
-
-
-                  return CustomScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    slivers: [
-                      // SliverFillRemaining acota el alto del cuerpo al del
-                      // viewport cuando el contenido es corto (las tarjetas
-                      // con Expanded comen el sobrante y no hay scroll) y, si
-                      // el contenido es más alto, se queda con su alto
-                      // natural y la pantalla desplaza.
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: esAncho
-                                  ? _cuerpoAncho(
-                                      tarjetas: tarjetas,
-                                      enFila: enFila,
-                                      altoTarjetas: altoTarjetas,
-                                      mascotaAncho: mascotaAncho,
-                                      mascotaAlto: mascotaAlto,
-                                      topeIlustracion: topeIlustracion,
-                                    )
-                                  : _cuerpoCompacto(
-                                      tarjetas: tarjetas,
-                                      enFila: enFila,
-                                      altoTarjetas: altoTarjetas,
-                                      topeIlustracion: topeIlustracion,
-                                    ),
-                            ),
-                            XoloyFooter(
-                              // El ancho real lo decide el LayoutBuilder:
-                              // MediaQuery puede no coincidir con el cuerpo
-                              // (en tests viene de la ventana, no del lienzo).
-                              esAncho: enFila,
-                              ancho: limits.maxWidth,
-                              esTienda: false,
-                              onCambiarModo: () {
-                                ref
-                                    .read(modoTiendaProvider.notifier)
-                                    .setTienda();
-                                Navigator.pushReplacementNamed(
-                                  context,
-                                  AppRoutes.homeTienda,
-                                );
-                              },
-                              onMapa: () =>
-                                  Navigator.pushNamed(context, AppRoutes.mapa),
-                            ),
-                          ],
-                        ),
+        // LayoutBuilder y no MediaQuery: en tests MediaQuery vale 800x600
+        // fijo y el sidebar nunca se activaría; el ancho real del lienzo
+        // solo lo da el LayoutBuilder (mismo motivo que el resto de la
+        // pantalla, ver comentarios de [_cuerpo]).
+        body: LayoutBuilder(
+          builder: (context, limits) {
+            final usarSidebar = limits.maxWidth >= _corteSidebar;
+            return usarSidebar
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      XoloySidebar(
+                        esTienda: false,
+                        onPerfilTap: _irAPerfil,
+                        onMapa: _abrirMapa,
+                        onCambiarModo: _cambiarAModoTienda,
                       ),
+                      Expanded(child: _cuerpo(incluirFooter: false)),
+                    ],
+                  )
+                : Column(
+                    children: [
+                      XoloyHeader(onPerfilTap: _irAPerfil),
+                      Expanded(child: _cuerpo(incluirFooter: true)),
                     ],
                   );
-                },
-              ),
-            ),
-          ],
+          },
         ),
 
         // Nota: el FAB de Xolito vuelve cuando exista la vista de detalle de
         // una tienda o cotización; en el inicio de Usuario no se muestra.
       ),
+    );
+  }
+
+  /// Cuerpo scrollable (saludo + buscador + tarjetas), con el footer al
+  /// final del scroll cuando la pantalla usa header horizontal
+  /// ([incluirFooter]); con [XoloySidebar] el footer no aplica, sus accesos
+  /// ya viven en el sidebar.
+  Widget _cuerpo({required bool incluirFooter}) {
+    return LayoutBuilder(
+      builder: (context, limits) {
+        // Corte por ancho real del cuerpo: ≥1100 deja la mascota en
+        // su propia columna; ≥720 pone las tarjetas en fila. Con el
+        // sidebar activo el ancho ya llega descontado, así que este
+        // mismo umbral se autoajusta sin umbrales propios.
+        final esAncho = limits.maxWidth >= 1100;
+        final enFila = limits.maxWidth >= 720;
+        final tarjetas = _categoriasFiltradas();
+
+        // Tramos por alto real del cuerpo: en monitores grandes las
+        // tarjetas y la mascota crecen para aprovechar el alto, en
+        // vez de dejar el sobrante como aire en los márgenes. En
+        // 1366x768 se quedan como estaban (400 y 210x240).
+        final alto = limits.maxHeight;
+        final altoTarjetas = alto >= 950
+            ? 520.0
+            : (alto >= 800 ? 430.0 : 400.0);
+        final mascotaAlto = alto >= 950
+            ? 300.0
+            : (alto >= 800 ? 265.0 : 240.0);
+        final mascotaAncho = mascotaAlto * 0.875;
+
+        // Tope de la ilustración de las tarjetas: se decide aquí,
+        // con el mismo tramo de alto (640 en 1080, 520 en 900,
+        // 640 en 768/móvil), y viaja a la tarjeta como parámetro.
+        // Así la tarjeta no tiene umbrales propios por MediaQuery.
+        // En móvil el hueco real manda (la imagen está en Expanded);
+        // el tope solo evita que crezca sin límite en pantallas
+        // enormes.
+        final topeIlustracion = alto >= 950
+            ? 640.0
+            : (alto >= 800 ? 520.0 : 640.0);
+
+        final cuerpo = esAncho
+            ? _cuerpoAncho(
+                tarjetas: tarjetas,
+                enFila: enFila,
+                altoTarjetas: altoTarjetas,
+                mascotaAncho: mascotaAncho,
+                mascotaAlto: mascotaAlto,
+                topeIlustracion: topeIlustracion,
+              )
+            : _cuerpoCompacto(
+                tarjetas: tarjetas,
+                enFila: enFila,
+                altoTarjetas: altoTarjetas,
+                topeIlustracion: topeIlustracion,
+              );
+
+        return CustomScrollView(
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+            // SliverFillRemaining acota el alto del cuerpo al del
+            // viewport cuando el contenido es corto (las tarjetas
+            // con Expanded comen el sobrante y no hay scroll) y, si
+            // el contenido es más alto, se queda con su alto
+            // natural y la pantalla desplaza.
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: cuerpo),
+                  if (incluirFooter)
+                    XoloyFooter(
+                      // El ancho real lo decide el LayoutBuilder:
+                      // MediaQuery puede no coincidir con el cuerpo
+                      // (en tests viene de la ventana, no del lienzo).
+                      esAncho: enFila,
+                      ancho: limits.maxWidth,
+                      esTienda: false,
+                      onCambiarModo: _cambiarAModoTienda,
+                      onMapa: _abrirMapa,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 

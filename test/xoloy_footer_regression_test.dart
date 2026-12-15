@@ -17,6 +17,12 @@ import 'package:xoloy/screens/home_usuario/home_usuario_screen.dart';
 /// el aserto central verifica (a) cajas sin tamaño o con tamaño infinito en el
 /// subárbol del footer y (b) que no se haya capturado ese error de constraints
 /// infinitos. En release/web sí se observan los tamaños Infinity.
+///
+/// El ancho de prueba (1000px) se eligió a propósito por debajo de 1100: a
+/// partir de ahí [HomeUsuarioScreen] cambia a [XoloySidebar] y XoloyFooter ya
+/// no se monta, así que un ancho ≥1100 no ejercitaría nada. A 1000px el pie
+/// sigue usando el `Wrap` de botones (`_contenidoIntermedio`) que originó el
+/// bug, así que la regresión sigue cubierta.
 void main() {
   testWidgets('XoloyFooter no mide anchos/altos infinitos con XoloyTheme.light',
       (tester) async {
@@ -32,7 +38,7 @@ void main() {
     };
     addTearDown(() => FlutterError.onError = onErrorOriginal);
 
-    await tester.binding.setSurfaceSize(const Size(1920, 1080));
+    await tester.binding.setSurfaceSize(const Size(1000, 700));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     await tester.pumpWidget(
