@@ -211,19 +211,25 @@ class _XoloyLugarCardState extends State<XoloyLugarCard>
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOut,
           decoration: BoxDecoration(
-            color: XoloyColors.desertLichen,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: abierta ? XoloyColors.canyonRust : XoloyColors.adobeRidge,
-              width: abierta ? 2 : 1.5,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                XoloyColors.desertLichen,
+                XoloyColors.tarjetaClara,
+              ],
             ),
+            borderRadius: BorderRadius.circular(28),
+            // Sin borde: la tarjeta flota sobre una sombra cálida en vez de
+            // quedar encerrada en un recuadro, para que no se lea como una
+            // celda de tabla.
             boxShadow: [
               BoxShadow(
                 color: XoloyColors.canyonRust.withValues(
-                  alpha: abierta ? 0.26 : 0.10,
+                  alpha: abierta ? 0.30 : 0.14,
                 ),
-                blurRadius: abierta ? 18 : 10,
-                offset: Offset(0, abierta ? 8 : 4),
+                blurRadius: abierta ? 26 : 16,
+                offset: Offset(0, abierta ? 10 : 6),
               ),
             ],
           ),
@@ -232,7 +238,7 @@ class _XoloyLugarCardState extends State<XoloyLugarCard>
             child: InkWell(
               onTap: _alternar,
               onFocusChange: _alCambiarFoco,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(28),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 7, 14, 7),
                 child: Column(
@@ -423,7 +429,7 @@ class _XoloyLugarCardState extends State<XoloyLugarCard>
                             position: _entradaPanel,
                             child: DecoratedBox(
                               decoration: const BoxDecoration(
-                                color: XoloyColors.desertLichen,
+                                color: XoloyColors.tarjetaClara,
                               ),
                               child: _Detalle(puntos: widget.puntos),
                             ),
@@ -441,8 +447,9 @@ class _XoloyLugarCardState extends State<XoloyLugarCard>
   }
 }
 
-/// Título en mayúsculas con un relieve de doble capa: una sombra dura en
-/// adobeRidge desplazada 1.4px, sin blur, sobre el texto en paintedMesa.
+/// Título en formato normal (no mayúsculas, sin relieve duro): color sólido
+/// y peso fuerte bastan para que destaque sin que la tarjeta se lea como una
+/// etiqueta de catálogo.
 class _TituloRelieve extends StatelessWidget {
   final String titulo;
   const _TituloRelieve(this.titulo);
@@ -450,22 +457,14 @@ class _TituloRelieve extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      titulo.toUpperCase(),
+      titulo,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      style: TextStyle(
+      style: const TextStyle(
         color: XoloyColors.paintedMesa,
-        fontSize: 17,
+        fontSize: 18,
         fontWeight: FontWeight.w800,
         height: 1.15,
-        letterSpacing: 0.8,
-        shadows: [
-          Shadow(
-            color: XoloyColors.adobeRidge.withValues(alpha: 0.55),
-            offset: const Offset(1.4, 1.4),
-            blurRadius: 0,
-          ),
-        ],
       ),
     );
   }

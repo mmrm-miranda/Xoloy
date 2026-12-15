@@ -46,10 +46,9 @@ void main() {
         reason: 'Solo "Comida y antojos" contiene "comida"; debe quedar 1 tarjeta.',
       );
       expect(
-        find.text('COMIDA Y ANTOJOS'),
+        find.text('Comida y antojos'),
         findsOneWidget,
-        reason: 'La tarjeta de comida debe seguir visible con su título en '
-            'mayúsculas.',
+        reason: 'La tarjeta de comida debe seguir visible con su título.',
       );
     },
   );
@@ -141,7 +140,7 @@ void main() {
             'categoría cuya descripción dice "Artesanías".',
       );
       expect(
-        find.text('COMPRAS Y TIENDAS'),
+        find.text('Compras y tiendas'),
         findsOneWidget,
         reason: 'La coincidencia es "Compras y tiendas" por su descripción.',
       );

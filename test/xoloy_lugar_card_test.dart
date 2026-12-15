@@ -212,19 +212,19 @@ void main() {
   );
 
   testWidgets(
-    'tarjeta: el título se pinta en MAYÚSCULAS',
+    'tarjeta: el título se pinta tal cual (sin mayúsculas forzadas)',
     (tester) async {
       await montar(tester, onAbrir: () {});
 
       expect(
-        find.text('COMIDA Y ANTOJOS'),
+        find.text('Comida y antojos'),
         findsOneWidget,
-        reason: 'El título debe renderizarse en mayúsculas.',
+        reason: 'El título debe renderizarse tal cual lo recibe la tarjeta.',
       );
       expect(
-        find.text('Comida y antojos'),
+        find.text('COMIDA Y ANTOJOS'),
         findsNothing,
-        reason: 'El título original no debe pintarse tal cual.',
+        reason: 'La tarjeta ya no fuerza mayúsculas en el título.',
       );
     },
   );
