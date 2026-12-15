@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import '../theme/xoloy_colors.dart';
 
 /// Pie de página al final del scroll de las pantallas de inicio.
-/// Marca Xoloy, beneficio CoDi/Pey, accesos para cambiar de modo y
-/// abrir el mapa, más el aviso de demo. Va siempre al final del
-/// contenido (nunca flotando); la flecha superior señala la caja.
+/// Marca Xoloy, beneficio CoDi/Pey, y accesos para cambiar de modo y
+/// abrir el mapa. Va siempre al final del contenido (nunca flotando);
+/// la flecha superior señala la caja.
 class XoloyFooter extends StatelessWidget {
   /// true si la pantalla actual está en modo Tienda/POS.
   final bool esTienda;
@@ -82,12 +82,12 @@ class XoloyFooter extends StatelessWidget {
   }
 
   /// Dos filas controladas para 720–1100 px: título y accesos arriba; tagline
-  /// de la marca y aviso de demo abajo, repartidos a lo ancho.
+  /// de la marca abajo.
   ///
   /// La fila única de escritorio reparte el ancho con flex 7/3; en este rango
-  /// eso parte el tagline y el aviso en varias líneas y el pie crecía a 238px
-  /// (478px a 720). Aquí la marca conserva su título en una línea, los accesos
-  /// no se comprimen, el tagline recibe media fila y el aviso sigue visible.
+  /// eso partía el tagline en varias líneas y el pie crecía a 238px (478px a
+  /// 720). Aquí la marca conserva su título en una línea y los accesos no se
+  /// comprimen.
   Widget _contenidoIntermedio() {
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -101,26 +101,17 @@ class XoloyFooter extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        Row(
-          children: [
-            Expanded(child: _tagline()),
-            const SizedBox(width: 16),
-            Expanded(child: _aviso()),
-          ],
-        ),
+        _tagline(),
       ],
     );
   }
 
-  /// Una sola fila: marca, aviso y accesos. Así el pie mide ~160px y a
-  /// 1366x768 no empuja scroll. El aviso va al centro, lejos del FAB, que
-  /// vive abajo a la derecha.
+  /// Una sola fila: marca y accesos. Así el pie mide ~160px y a 1366x768 no
+  /// empuja scroll.
   Widget _contenidoAncho() {
     return Row(
       children: [
-        Expanded(flex: 7, child: _marca()),
-        const SizedBox(width: 24),
-        Expanded(flex: 3, child: Center(child: _aviso())),
+        Expanded(child: _marca()),
         const SizedBox(width: 24),
         _accesos(),
       ],
@@ -135,10 +126,6 @@ class XoloyFooter extends StatelessWidget {
         _marca(centrado: true),
         const SizedBox(height: 10),
         _accesos(centrado: true),
-        const SizedBox(height: 10),
-        Container(height: 1, color: XoloyColors.adobeRidge.withValues(alpha: 0.4)),
-        const SizedBox(height: 8),
-        _aviso(),
       ],
     );
   }
@@ -212,14 +199,6 @@ class XoloyFooter extends StatelessWidget {
           style: estilo,
         ),
       ],
-    );
-  }
-
-  Widget _aviso() {
-    return const Text(
-      'Versión demo · Los datos son de ejemplo',
-      textAlign: TextAlign.center,
-      style: TextStyle(color: XoloyColors.grisXolo, fontSize: 13),
     );
   }
 }

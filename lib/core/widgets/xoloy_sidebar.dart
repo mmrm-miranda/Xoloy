@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../theme/xoloy_colors.dart';
 import '../providers/accesibilidad_provider.dart';
+import 'xoloy_avatar.dart';
 
 /// Navegación vertical para pantallas anchas (≥1100px): junta en una sola
 /// columna fija a la izquierda lo que en móvil vive separado arriba
-/// ([XoloyHeader]) y abajo ([XoloyFooter]) — marca, accesos y aviso de
-/// demo — siguiendo el patrón de sidebar de apps de escritorio.
+/// ([XoloyHeader]) y abajo ([XoloyFooter]) — marca, avatar y accesos —
+/// siguiendo el patrón de sidebar de apps de escritorio.
 ///
 /// Por debajo de 1100px las pantallas siguen usando [XoloyHeader] +
 /// [XoloyFooter]: ese rango ya tiene resuelta la pila para móvil/tablet y
@@ -41,7 +42,7 @@ class XoloySidebar extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // ── Marca ──────────────────────────────────────────────────
+              // ── Marca + avatar en la esquina ─────────────────────────────
               Row(
                 children: [
                   Image.asset(
@@ -68,6 +69,7 @@ class XoloySidebar extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  XoloyAvatar(onTap: onPerfilTap, tamano: 40),
                 ],
               ),
               if (esTienda) ...[
@@ -91,12 +93,6 @@ class XoloySidebar extends ConsumerWidget {
                 icon: Icons.map_outlined,
                 label: 'Mapa',
                 onTap: onMapa,
-              ),
-              const SizedBox(height: 4),
-              _ItemSidebar(
-                icon: Icons.person_outline,
-                label: 'Mi perfil',
-                onTap: onPerfilTap,
               ),
 
               const Spacer(),
@@ -123,15 +119,6 @@ class XoloySidebar extends ConsumerWidget {
                 style: TextStyle(
                   color: XoloyColors.desertOasis,
                   fontSize: 13,
-                  height: 1.3,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Versión demo · Los datos son de ejemplo',
-                style: TextStyle(
-                  color: XoloyColors.grisXolo,
-                  fontSize: 11.5,
                   height: 1.3,
                 ),
               ),

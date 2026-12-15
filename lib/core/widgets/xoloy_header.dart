@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../theme/xoloy_colors.dart';
 import '../providers/accesibilidad_provider.dart';
-import '../providers/modo_provider.dart';
+import 'xoloy_avatar.dart';
 
 /// Barra superior de Xoloy: logo + marca a la izquierda; control de
 /// letra grande (Aa) y perfil a la derecha, pegados al borde derecho.
-/// El avatar respeta el modo ([modoTiendaProvider]): perfil de vendedor en
-/// Modo Tienda y de usuario en Modo Usuario.
+/// El avatar ([XoloyAvatar]) ya resuelve el modo y si hay sesión iniciada.
 ///
 /// Padding derecho generoso y objetivos táctiles de 48px para que nada
 /// quede cortado. El cambio de modo vive en el footer, no aquí.
@@ -24,7 +23,6 @@ class XoloyHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final letraGrande = ref.watch(letraGrandeProvider);
-    final esTienda = ref.watch(modoTiendaProvider);
     final esAncho = MediaQuery.of(context).size.width >= 720;
     final paddingH = esAncho ? 32.0 : 16.0;
 
@@ -151,40 +149,7 @@ class XoloyHeader extends ConsumerWidget {
           const SizedBox(width: 10),
 
           // ── Avatar / perfil (48×48) ──────────────────────────────────────
-          Tooltip(
-            message: 'Mi perfil',
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onPerfilTap,
-                borderRadius: BorderRadius.circular(30),
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: XoloyColors.sunbakedClay,
-                      width: 2,
-                    ),
-                  ),
-                  child: ClipOval(
-                    child: Image.asset(
-                      esTienda
-                          ? 'assets/perfil_vendedor.jpeg'
-                          : 'assets/perfil_usuario.jpeg',
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const Icon(
-                        Icons.person_outline,
-                        color: XoloyColors.desertBloom,
-                        size: 30,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          XoloyAvatar(onTap: onPerfilTap),
         ],
       ),
     );

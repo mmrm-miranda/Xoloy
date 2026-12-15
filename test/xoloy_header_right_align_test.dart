@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xoloy/core/providers/auth_provider.dart';
 import 'package:xoloy/core/providers/modo_provider.dart';
 import 'package:xoloy/core/theme/xoloy_theme.dart';
+import 'package:xoloy/core/widgets/xoloy_avatar.dart';
 import 'package:xoloy/core/widgets/xoloy_header.dart';
 
 import 'support/xoloy_test_harness.dart';
@@ -57,7 +59,7 @@ void main() {
         );
         await tester.pump();
 
-        final avatar = tester.getRect(find.byTooltip('Mi perfil'));
+        final avatar = tester.getRect(find.byType(XoloyAvatar));
         final letra = tester.getRect(find.byTooltip('Letra grande'));
 
         // En pantallas anchas el header usa 32px de padding derecho; el avatar
@@ -148,7 +150,14 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(1920, 1080));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      final container = ProviderContainer();
+      // La foto solo se pinta con sesión iniciada; sin sesión el avatar
+      // muestra un ícono vacío (sin Image que inspeccionar). Se sobreescribe
+      // el provider en vez de llamar a login(): ese método toca
+      // SharedPreferences de verdad, que no responde en el entorno de test
+      // (se queda colgado esperando un canal que no existe).
+      final container = ProviderContainer(
+        overrides: [authProvider.overrideWith(() => _SiempreRegistrado())],
+      );
       addTearDown(container.dispose);
 
       await tester.pumpWidget(
@@ -164,7 +173,7 @@ void main() {
 
       Image avatar() => tester.widget<Image>(
             find.descendant(
-              of: find.byTooltip('Mi perfil'),
+              of: find.byType(XoloyAvatar),
               matching: find.byType(Image),
             ),
           );
@@ -186,4 +195,11 @@ void main() {
       );
     },
   );
+}
+
+/// Arranca ya con sesión iniciada, sin tocar SharedPreferences (a diferencia
+/// de [AuthNotifier.build], que sí la consulta).
+class _SiempreRegistrado extends AuthNotifier {
+  @override
+  bool build() => true;
 }
