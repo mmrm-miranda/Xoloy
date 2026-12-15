@@ -4,15 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/xoloy_colors.dart';
 import '../../core/providers/accesibilidad_provider.dart';
 import '../../core/providers/modo_provider.dart';
+import '../../core/providers/perfil_provider.dart';
 import '../../core/router/app_router.dart';
 import '../../core/widgets/pago_confirmado.dart';
 import '../../core/widgets/xoloy_footer.dart';
 import '../../core/widgets/xoloy_header.dart';
 
-/// Inicio en Modo Tienda: resumen del día y cinco secciones operativas
-/// (Almacén, Entregas, Adelantos, Agenda, Ventas y WhatsApp), elegidas con un
-/// selector de píldoras, todo dentro de una sola pantalla (el scroll es solo
-/// respaldo).
+/// Inicio en Modo Tienda: resumen del día y secciones operativas (Almacén,
+/// Entregas, Adelantos, Agenda, Ventas), elegidas con un selector de
+/// píldoras, todo dentro de una sola pantalla (el scroll es solo respaldo).
+/// Adelantos y Agenda solo se muestran si el negocio respondió que sí tiene
+/// reservas/adelantos al registrarse ([PerfilNegocio.tieneReservas]); ese
+/// dato se puede corregir después desde Mi perfil.
 ///
 /// Igual que la pantalla de Usuario, el alto se resuelve con un
 /// [SliverFillRemaining]: con contenido corto el bloque se reparte el hueco y
@@ -37,6 +40,17 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
   @override
   Widget build(BuildContext context) {
     final letraGrande = ref.watch(letraGrandeProvider);
+    // Sin negocio guardado (demo/tests) se asume que sí aplican: es el
+    // comportamiento previo a este filtro y evita ocultar secciones antes
+    // de que termine de cargar el perfil local.
+    final tieneReservas =
+        ref.watch(perfilNegocioProvider)?.tieneReservas ?? true;
+    // Si el negocio desactivó reservas/adelantos mientras había una de estas
+    // dos secciones seleccionada, se muestra Almacén en su lugar sin perder
+    // la selección (por si la reactivan luego).
+    final seccionMostrada = (!tieneReservas && _seccionActiva.esDeReservas)
+        ? _SeccionTienda.almacen
+        : _seccionActiva;
 
     return Scaffold(
       backgroundColor: XoloyColors.desertBloom,
@@ -75,7 +89,8 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
                             Expanded(
                               child: _Cuerpo(
                                 tramo: tramo,
-                                seccionActiva: _seccionActiva,
+                                seccionActiva: seccionMostrada,
+                                tieneReservas: tieneReservas,
                                 onCambiarSeccion: (seccion) =>
                                     setState(() => _seccionActiva = seccion),
                               ),
@@ -118,8 +133,8 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          if (_modoXolito(_seccionActiva) != _ModoXolito.oculto) ...[
-            _XolitoBadge(modo: _modoXolito(_seccionActiva)),
+          if (_modoXolito(seccionMostrada) != _ModoXolito.oculto) ...[
+            _XolitoBadge(modo: _modoXolito(seccionMostrada)),
             const SizedBox(width: 12),
           ],
           FloatingActionButton.extended(
@@ -253,10 +268,12 @@ class _Tramo {
 class _Cuerpo extends StatelessWidget {
   final _Tramo tramo;
   final _SeccionTienda seccionActiva;
+  final bool tieneReservas;
   final ValueChanged<_SeccionTienda> onCambiarSeccion;
   const _Cuerpo({
     required this.tramo,
     required this.seccionActiva,
+    required this.tieneReservas,
     required this.onCambiarSeccion,
   });
 
@@ -280,6 +297,7 @@ class _Cuerpo extends StatelessWidget {
                 activa: seccionActiva,
                 onCambiar: onCambiarSeccion,
                 tramo: tramo,
+                tieneReservas: tieneReservas,
               ),
             ],
           ),
@@ -306,8 +324,14 @@ class _ResumenDia extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: XoloyColors.paintedMesa,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: XoloyColors.adobeRidge, width: 1.5),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: XoloyColors.paintedMesa.withValues(alpha: 0.35),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -423,6 +447,11 @@ extension on _SeccionTienda {
     _SeccionTienda.agenda => Icons.event_outlined,
     _SeccionTienda.ventas => Icons.receipt_long_outlined,
   };
+
+  /// true para las dos secciones que solo aplican a negocios con reservas y
+  /// adelantos (ver [PerfilNegocio.tieneReservas]).
+  bool get esDeReservas =>
+      this == _SeccionTienda.adelantos || this == _SeccionTienda.agenda;
 }
 
 /// Selector de sección (píldoras) y, debajo, el cuerpo de la sección activa
@@ -433,10 +462,12 @@ class _SeccionesTienda extends StatelessWidget {
   final _SeccionTienda activa;
   final ValueChanged<_SeccionTienda> onCambiar;
   final _Tramo tramo;
+  final bool tieneReservas;
   const _SeccionesTienda({
     required this.activa,
     required this.onCambiar,
     required this.tramo,
+    required this.tieneReservas,
   });
 
   @override
@@ -450,12 +481,13 @@ class _SeccionesTienda extends StatelessWidget {
           runSpacing: 10,
           children: [
             for (final seccion in _SeccionTienda.values)
-              _PildoraSeccion(
-                seccion: seccion,
-                activa: seccion == activa,
-                tramo: tramo,
-                onTap: () => onCambiar(seccion),
-              ),
+              if (tieneReservas || !seccion.esDeReservas)
+                _PildoraSeccion(
+                  seccion: seccion,
+                  activa: seccion == activa,
+                  tramo: tramo,
+                  onTap: () => onCambiar(seccion),
+                ),
           ],
         ),
         SizedBox(height: tramo.gap / 2),
@@ -768,7 +800,9 @@ class _SeccionEntregas extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final e in _entregas)
-          Expanded(child: _filaEntrega(tramo: tramo, entrega: e)),
+          Expanded(
+            child: _filaEntrega(tramo: tramo, entrega: e),
+          ),
       ],
     );
   }
@@ -779,7 +813,9 @@ Widget _filaEntrega({required _Tramo tramo, required _Entrega entrega}) {
     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
     decoration: BoxDecoration(
       border: Border(
-        bottom: BorderSide(color: XoloyColors.adobeRidge.withValues(alpha: 0.18)),
+        bottom: BorderSide(
+          color: XoloyColors.adobeRidge.withValues(alpha: 0.18),
+        ),
       ),
     ),
     child: Row(
@@ -874,7 +910,9 @@ class _SeccionAdelantos extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final a in _adelantos)
-          Expanded(child: _filaAdelanto(tramo: tramo, adelanto: a)),
+          Expanded(
+            child: _filaAdelanto(tramo: tramo, adelanto: a),
+          ),
       ],
     );
   }
@@ -894,7 +932,10 @@ Widget _etiquetaMonto(
         etiqueta,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: tramo.fuenteFilaSec, color: XoloyColors.grisXolo),
+        style: TextStyle(
+          fontSize: tramo.fuenteFilaSec,
+          color: XoloyColors.grisXolo,
+        ),
       ),
       Text(
         monto,
@@ -918,7 +959,9 @@ Widget _filaAdelanto({required _Tramo tramo, required _Adelanto adelanto}) {
           ? XoloyColors.sunbakedClay.withValues(alpha: 0.16)
           : null,
       border: Border(
-        bottom: BorderSide(color: XoloyColors.adobeRidge.withValues(alpha: 0.18)),
+        bottom: BorderSide(
+          color: XoloyColors.adobeRidge.withValues(alpha: 0.18),
+        ),
       ),
     ),
     child: Row(
@@ -953,11 +996,19 @@ Widget _filaAdelanto({required _Tramo tramo, required _Adelanto adelanto}) {
         ),
         Expanded(
           flex: 2,
-          child: _etiquetaMonto('Acordado', formatearPesos(adelanto.acordado), tramo),
+          child: _etiquetaMonto(
+            'Acordado',
+            formatearPesos(adelanto.acordado),
+            tramo,
+          ),
         ),
         Expanded(
           flex: 2,
-          child: _etiquetaMonto('Recibido', formatearPesos(adelanto.recibido), tramo),
+          child: _etiquetaMonto(
+            'Recibido',
+            formatearPesos(adelanto.recibido),
+            tramo,
+          ),
         ),
         Expanded(
           flex: 2,
@@ -994,7 +1045,12 @@ class _EventoAgenda {
 }
 
 const _agenda = <_EventoAgenda>[
-  _EventoAgenda('Hoy', '10:00–12:00', 'Entrega café de olla', 'Rosa Elena Pérez'),
+  _EventoAgenda(
+    'Hoy',
+    '10:00–12:00',
+    'Entrega café de olla',
+    'Rosa Elena Pérez',
+  ),
   _EventoAgenda(
     'Hoy',
     '16:00–17:00',
@@ -1042,7 +1098,9 @@ class _SeccionAgenda extends StatelessWidget {
             ),
           ),
           for (final evento in grupos[fecha]!)
-            Expanded(child: _filaAgenda(tramo: tramo, evento: evento)),
+            Expanded(
+              child: _filaAgenda(tramo: tramo, evento: evento),
+            ),
         ],
       ],
     );
@@ -1128,7 +1186,13 @@ class _Venta {
 }
 
 const _ventas = <_Venta>[
-  _Venta('V-00231', 'Carlos Jiménez', '525512345678', 340.00, _EstadoVenta.pagada),
+  _Venta(
+    'V-00231',
+    'Carlos Jiménez',
+    '525512345678',
+    340.00,
+    _EstadoVenta.pagada,
+  ),
   _Venta(
     'V-00232',
     'Ana Lucía Ramos',
@@ -1176,7 +1240,9 @@ class _SeccionVentas extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final v in _ventas)
-          Expanded(child: _filaVenta(tramo: tramo, venta: v)),
+          Expanded(
+            child: _filaVenta(tramo: tramo, venta: v),
+          ),
       ],
     );
   }
@@ -1187,7 +1253,9 @@ Widget _filaVenta({required _Tramo tramo, required _Venta venta}) {
     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
     decoration: BoxDecoration(
       border: Border(
-        bottom: BorderSide(color: XoloyColors.adobeRidge.withValues(alpha: 0.18)),
+        bottom: BorderSide(
+          color: XoloyColors.adobeRidge.withValues(alpha: 0.18),
+        ),
       ),
     ),
     child: Row(
@@ -1212,7 +1280,10 @@ Widget _filaVenta({required _Tramo tramo, required _Venta venta}) {
                 venta.folio,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: tramo.fuenteFilaSec, color: XoloyColors.grisXolo),
+                style: TextStyle(
+                  fontSize: tramo.fuenteFilaSec,
+                  color: XoloyColors.grisXolo,
+                ),
               ),
             ],
           ),
@@ -1223,7 +1294,10 @@ Widget _filaVenta({required _Tramo tramo, required _Venta venta}) {
             _formatearTelefono(venta.telefono),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: tramo.fuenteFilaSec, color: XoloyColors.adobeRidge),
+            style: TextStyle(
+              fontSize: tramo.fuenteFilaSec,
+              color: XoloyColors.adobeRidge,
+            ),
           ),
         ),
         Expanded(
@@ -1240,7 +1314,11 @@ Widget _filaVenta({required _Tramo tramo, required _Venta venta}) {
           ),
         ),
         const SizedBox(width: 8),
-        _ChipEstado(texto: venta.estado.etiqueta, color: venta.estado.color, tramo: tramo),
+        _ChipEstado(
+          texto: venta.estado.etiqueta,
+          color: venta.estado.color,
+          tramo: tramo,
+        ),
         const SizedBox(width: 8),
         _BotonCopiarWhatsApp(venta: venta),
       ],
@@ -1256,9 +1334,9 @@ class _BotonCopiarWhatsApp extends StatelessWidget {
     final enlace = _construirEnlaceWhatsApp(venta);
     await Clipboard.setData(ClipboardData(text: enlace));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Enlace de WhatsApp copiado')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Enlace de WhatsApp copiado')));
   }
 
   @override
@@ -1340,13 +1418,15 @@ class _XolitoBadge extends StatelessWidget {
               ? 'Hay entregas pendientes hoy'
               : '¡Hola! Soy Xolito, tu asistente');
 
-    final imagen = Image.asset(
-      'assets/xolito.webp',
-      width: lado * 0.6,
-      height: lado * 0.6,
-      fit: BoxFit.contain,
-      errorBuilder: (_, _, _) =>
-          Icon(Icons.pets_rounded, size: lado * 0.55, color: XoloyColors.paintedMesa),
+    // TODO(xolito-tienda): reemplazar por una ilustración de Xolito en el
+    // mismo estilo "kawaii" que el resto de Modo Tienda (familia `_t` de
+    // assets/) cuando exista. Antes mostraba assets/xolito.webp, un estilo
+    // de robot que no pertenece a ninguna de las dos familias de Xolito
+    // (alebrije en Usuario, kawaii en Tienda) y rompía la consistencia.
+    final imagen = Icon(
+      Icons.pets_rounded,
+      size: lado * 0.55,
+      color: XoloyColors.paintedMesa,
     );
 
     final Widget contenido = soloIcono

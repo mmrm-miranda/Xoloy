@@ -30,9 +30,9 @@ class PerfilScreen extends ConsumerWidget {
       // Misma escala que las homes: el control "Aa" del header aplica en toda
       // la app, aunque esta pantalla viva en otra ruta.
       body: MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(getTextScale(letraGrande)),
-        ),
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(getTextScale(letraGrande))),
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
@@ -41,7 +41,7 @@ class PerfilScreen extends ConsumerWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
                 child: esTienda
-                    ? _CuerpoNegocio(negocio: negocio)
+                    ? _CuerpoNegocio(negocio: negocio, ref: ref)
                     : _CuerpoUsuario(usuario: usuario),
               ),
             ),
@@ -85,14 +85,48 @@ class _CuerpoUsuario extends StatelessWidget {
   }
 }
 
-class _CuerpoNegocio extends StatelessWidget {
+class _CuerpoNegocio extends StatefulWidget {
   final PerfilNegocio? negocio;
+  final WidgetRef ref;
 
-  const _CuerpoNegocio({required this.negocio});
+  const _CuerpoNegocio({required this.negocio, required this.ref});
+
+  @override
+  State<_CuerpoNegocio> createState() => _CuerpoNegocioState();
+}
+
+class _CuerpoNegocioState extends State<_CuerpoNegocio> {
+  bool _guardando = false;
+
+  Future<void> _cambiarTieneReservas(PerfilNegocio perfil, bool valor) async {
+    setState(() => _guardando = true);
+    try {
+      await widget.ref
+          .read(perfilNegocioProvider.notifier)
+          .guardar(
+            nombre: perfil.nombre,
+            tipo: perfil.tipo,
+            whatsapp: perfil.whatsapp,
+            direccion: perfil.direccion,
+            tieneReservas: valor,
+          );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('No pude guardar el cambio: $e'),
+            backgroundColor: XoloyColors.canyonRust,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final perfil = negocio;
+    final perfil = widget.negocio;
     if (perfil == null) {
       return const _EstadoVacio(esTienda: true);
     }
@@ -115,7 +149,82 @@ class _CuerpoNegocio extends StatelessWidget {
               : perfil.direccion,
           avatarAsset: 'assets/perfil_vendedor.jpeg',
         ),
+        const SizedBox(height: 16),
+        _ToggleReservas(
+          activo: perfil.tieneReservas,
+          guardando: _guardando,
+          onCambiar: (valor) => _cambiarTieneReservas(perfil, valor),
+        ),
       ],
+    );
+  }
+}
+
+/// Switch para corregir después la respuesta de registro: decide si Agenda
+/// y Adelantos aparecen en Modo Tienda (ver `_SeccionTienda.esDeReservas`
+/// en home_tienda_screen.dart).
+class _ToggleReservas extends StatelessWidget {
+  final bool activo;
+  final bool guardando;
+  final ValueChanged<bool> onCambiar;
+
+  const _ToggleReservas({
+    required this.activo,
+    required this.guardando,
+    required this.onCambiar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: XoloyColors.tarjetaClara,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: XoloyColors.adobeRidge, width: 1.5),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Reservas y adelantos',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: XoloyColors.textoOscuro,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  activo
+                      ? 'Agenda y Adelantos aparecen en tu tienda.'
+                      : 'Agenda y Adelantos están ocultos en tu tienda.',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: XoloyColors.adobeRidge,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          guardando
+              ? const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                )
+              : Switch(
+                  value: activo,
+                  activeThumbColor: XoloyColors.canyonRust,
+                  onChanged: onCambiar,
+                ),
+        ],
+      ),
     );
   }
 }
