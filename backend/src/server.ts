@@ -10,6 +10,8 @@ import { errorHandler, notFound } from './lib/errors.js';
 
 const app = express();
 app.disable('x-powered-by');
+// Respeta X-Forwarded-For cuando el backend está detrás de un proxy (rate limit por IP).
+app.set('trust proxy', config.trustProxy);
 app.use(cors({ origin: config.frontendOrigin === '*' ? true : config.frontendOrigin }));
 // El webhook usa el cuerpo exacto para comprobar HMAC: debe ir antes de express.json().
 app.use('/api', webhookRoutes);

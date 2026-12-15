@@ -13,6 +13,16 @@ const required = (name: string, fallback?: string) => {
   return value;
 };
 
+// Variables opcionales: si faltan o están vacías se usa el valor por defecto
+// (nunca lanzan al arrancar, a diferencia de required()).
+const numero = (raw: string | undefined, fallback: number) => {
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : fallback;
+};
+
+const booleano = (raw: string | undefined) => raw === 'true' || raw === '1';
+
 const databaseUrlFromParts = () => {
   if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
   const hostWithOptionalPort = required('SUPABASE_DB_HOST').replace(/^postgres(?:ql)?:\/\//, '').replace(/\/.*/, '');
@@ -41,4 +51,12 @@ export const config = {
   peyApiKey: required('PEY_API_KEY'),
   peyApiUrl: process.env.PEY_API_URL ?? 'https://api.pey.mx',
   peyWebhookSecret: process.env.PEY_WEBHOOK_SECRET ?? '',
+  // Asistente Gemini: todas opcionales. Sin GEMINI_API_KEY el asistente queda apagado (503).
+  geminiApiKey: process.env.GEMINI_API_KEY ?? '',
+  geminiModel: process.env.GEMINI_MODEL ?? 'gemini-2.5-flash',
+  geminiTimeoutMs: numero(process.env.GEMINI_TIMEOUT_MS, 15000),
+  geminiLimitePorMinuto: numero(process.env.GEMINI_LIMITE_POR_MINUTO, 15),
+  geminiLimiteDiarioIp: numero(process.env.GEMINI_LIMITE_DIARIO_IP, 300),
+  geminiLimiteDiarioGlobal: numero(process.env.GEMINI_LIMITE_DIARIO_GLOBAL, 1000),
+  trustProxy: booleano(process.env.TRUST_PROXY),
 };
