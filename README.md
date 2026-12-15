@@ -19,9 +19,30 @@ Base web en Flutter derivada de `negocios_locales`, limpiada y adaptada para eje
    flutter build web --dart-define-from-file=.env
    ```
    Sin ese flag la app arranca igual; el asistente de IA avisa que no está configurado.
-3. En web, cualquier valor inyectado acaba en el JavaScript público. Las claves privadas (`DATABASE_URL`, `PEY_API_KEY`, `GOOGLE_CLIENT_SECRET`, `SUPABASE_DB_PASSWORD`, `GEMINI_API_KEY`) van solo al backend; para la app usa únicamente claves restringidas por dominio (por ejemplo, Google Maps).
+3. En web, cualquier valor inyectado acaba en el JavaScript público. Las claves privadas (`DATABASE_URL`, `PEY_API_KEY`, `GOOGLE_CLIENT_SECRET`, `SUPABASE_DB_PASSWORD`, `GEMINI_API_KEY`) van solo al backend; para la app usa únicamente claves restringidas por dominio (por ejemplo, Google Maps) y la URL del backend (`ASISTENTE_API_URL`).
 4. Si necesitas habilitar Google Maps en Web, revisa la clave configurada en `web/index.html`.
 5. Si vas a conectar Firebase en Web, ejecuta `flutterfire configure` y pasa `options: DefaultFirebaseOptions.currentPlatform` en `Firebase.initializeApp(...)` dentro de `lib/main.dart`.
+
+## Asistente de IA (proxy en el backend)
+
+El cliente **no** habla con Gemini: `lib/config/asistente_service.dart` llama a nuestro backend, que es el único que guarda la clave. Así la clave nunca viaja al JavaScript público.
+
+- `POST /api/asistente/chat` con `{ "intent": "chat_general" | "registro_negocio", "mensajes": [{ "rol", "texto" }] }` → `{ respuesta, datosNegocio }`.
+- `GET /api/asistente/estado` → `{ disponible, intents }`.
+- Los prompts viven en el servidor y dependen del `intent`: el cliente nunca envía instrucciones de sistema.
+- Límites por defecto: 15 mensajes por minuto por IP, 300 al día por IP y 1000 al día en total.
+- Errores con mensaje amable para la persona: 400 (solicitud inválida), 429 (demasiado rápido), 502 (falla del proveedor) y 503 (asistente apagado, también cuando falta `ASISTENTE_API_URL`).
+
+Para probarlo en local, levanta el backend y compila el cliente apuntando a él:
+
+```powershell
+cd backend
+npm run dev
+# en otra terminal, desde la raíz:
+flutter run -d chrome --dart-define=ASISTENTE_API_URL=http://localhost:8080
+```
+
+Variables en [.env.example](.env.example) (cliente) y [backend/.env.example](backend/.env.example) (servidor).
 
 ## Comandos principales
 
