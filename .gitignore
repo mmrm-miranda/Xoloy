@@ -40,3 +40,9 @@ backend/node_modules/
 backend/dist/
 *.json.credentials
 gen-lang-client-*.json
+
+# Vercel
+.vercel/
+
+# Flutter SDK clonado por el build de Vercel (vercel.json)
+/flutter/
