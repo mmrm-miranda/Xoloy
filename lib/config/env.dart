@@ -23,4 +23,15 @@ class Env {
   /// solo puede ir la URL pública de nuestro backend, nunca una clave.
   static const String asistenteApiBaseUrl =
       String.fromEnvironment('ASISTENTE_API_URL', defaultValue: '');
+
+  /// URL del proyecto Supabase. No es secreta: identifica el proyecto, no
+  /// da acceso por sí sola (ver [supabasePublishableKey]).
+  static const String supabaseUrl =
+      String.fromEnvironment('SUPABASE_URL', defaultValue: '');
+
+  /// Clave publicable (anon) de Supabase: segura para el cliente. El acceso
+  /// real a los datos lo controlan las políticas de Row Level Security en
+  /// la base de datos, no esta clave.
+  static const String supabasePublishableKey =
+      String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY', defaultValue: '');
 }

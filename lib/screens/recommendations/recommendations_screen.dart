@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:xoloy/core/theme/xoloy_colors.dart';
 import '../chat_screen.dart';
 
@@ -82,15 +83,41 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
 
   Future<void> _fetchBusinesses() async {
     try {
-      // TODO: cargar negocios cercanos desde Supabase
+      final filas = await Supabase.instance.client
+          .from('empresas')
+          .select('nombre, descripcion, categoria_principal, latitud, longitud')
+          .order('nombre');
+
+      final negocios = filas
+          .map<Map<String, dynamic>>((fila) => {
+                'name': fila['nombre'],
+                'description': fila['descripcion'],
+                'category_id': fila['categoria_principal'],
+              })
+          .toList();
+
+      final marcadores = filas
+          .where((fila) => fila['latitud'] != null && fila['longitud'] != null)
+          .map<Marker>((fila) => Marker(
+                point: LatLng(
+                  (fila['latitud'] as num).toDouble(),
+                  (fila['longitud'] as num).toDouble(),
+                ),
+                width: 36,
+                height: 36,
+                child: const Icon(Icons.storefront, color: XoloyColors.canyonRust),
+              ))
+          .toList();
+
       if (mounted) {
         setState(() {
-          _nearbyBusinesses = [];
-          _markers = [];
+          _nearbyBusinesses = negocios;
+          _markers = marcadores;
           _loading = false;
         });
       }
     } catch (e) {
+      debugPrint('Error cargando negocios desde Supabase: $e');
       if (mounted) {
         setState(() { _loading = false; });
       }
