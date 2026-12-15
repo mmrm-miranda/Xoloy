@@ -2,19 +2,39 @@ import 'package:flutter/material.dart';
 import 'xoloy_colors.dart';
 
 class XoloyTheme {
-  static ThemeData get light => ThemeData(
+  /// Tema de Modo Usuario: acento canyonRust (terracota cálido).
+  static ThemeData get light => _build(
+        primario: XoloyColors.canyonRust,
+        secundario: XoloyColors.paintedMesa,
+      );
+
+  /// Tema de Modo Tienda: mismo fondo y estructura que [light], pero el
+  /// acento (botones, FAB) pasa a paintedMesa (verde azulado), el color que
+  /// ya domina el resto de las pantallas de Tienda (header, sidebar,
+  /// resumen del día) — así los modos se distinguen de un vistazo sin
+  /// rediseñar nada más. canyonRust pasa a secundario.
+  static ThemeData get tienda => _build(
+        primario: XoloyColors.paintedMesa,
+        secundario: XoloyColors.canyonRust,
+      );
+
+  static ThemeData _build({
+    required Color primario,
+    required Color secundario,
+  }) =>
+      ThemeData(
         useMaterial3: true,
-        colorScheme: const ColorScheme(
+        colorScheme: ColorScheme(
           brightness: Brightness.light,
 
           // ── Primario — Acciones principales: comprar, pagar QR, cobrar ───────
-          primary: XoloyColors.canyonRust,         // #AD6454 — botón principal
-          onPrimary: XoloyColors.desertBloom,       // #FFEDDF — texto sobre botón primario
+          primary: primario,
+          onPrimary: XoloyColors.desertBloom,
           primaryContainer: XoloyColors.sunbakedClay, // #F1AE94 — chip/badge suave
           onPrimaryContainer: XoloyColors.textoOscuro,
 
           // ── Secundario — Filtros, chips, etiquetas ────────────────────────────
-          secondary: XoloyColors.paintedMesa,      // #426567 — controles secundarios activos
+          secondary: secundario,
           onSecondary: XoloyColors.desertBloom,
           secondaryContainer: XoloyColors.desertOasis, // #A8BFBD — chip seleccionado
           onSecondaryContainer: XoloyColors.textoOscuro,
@@ -34,17 +54,17 @@ class XoloyTheme {
           surfaceTint: XoloyColors.desertBloom,    // Reemplaza 'background' deprecado
 
           // ── Error ─────────────────────────────────────────────────────────────
-          error: Color(0xFFB3261E),
+          error: const Color(0xFFB3261E),
           onError: Colors.white,
-          errorContainer: Color(0xFFF9DEDC),
-          onErrorContainer: Color(0xFF410E0B),
+          errorContainer: const Color(0xFFF9DEDC),
+          onErrorContainer: const Color(0xFF410E0B),
 
           // ── Contornos ─────────────────────────────────────────────────────────
           outline: XoloyColors.adobeRidge,         // #967258 — bordes de sección
           outlineVariant: XoloyColors.desertLichen, // #D2D3BE — bordes suaves
         ),
 
-        // Fondo de Scaffold: Desert Bloom cálido
+        // Fondo de Scaffold: Desert Bloom cálido — igual en ambos modos.
         scaffoldBackgroundColor: XoloyColors.desertBloom,
 
         // ── AppBar ────────────────────────────────────────────────────────────
@@ -66,8 +86,8 @@ class XoloyTheme {
         // ── Botones primarios — Comprar / Pagar QR / Cobrar ──────────────────
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
-            backgroundColor: XoloyColors.canyonRust,
-            foregroundColor: XoloyColors.desertBloom, // #FFEDDF sobre #AD6454
+            backgroundColor: primario,
+            foregroundColor: XoloyColors.desertBloom,
             minimumSize: const Size.fromHeight(52),   // Más alto para adultos mayores
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
@@ -163,11 +183,11 @@ class XoloyTheme {
         ),
 
         // ── FAB — Bot asistente ───────────────────────────────────────────────
-        floatingActionButtonTheme: const FloatingActionButtonThemeData(
-          backgroundColor: XoloyColors.canyonRust,
+        floatingActionButtonTheme: FloatingActionButtonThemeData(
+          backgroundColor: primario,
           foregroundColor: XoloyColors.desertBloom,
           elevation: 3,
-          shape: CircleBorder(),
+          shape: const CircleBorder(),
         ),
 
         // ── Íconos ────────────────────────────────────────────────────────────

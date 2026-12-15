@@ -136,7 +136,9 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
           ],
           FloatingActionButton.extended(
             onPressed: () => Navigator.pushNamed(context, AppRoutes.pagos),
-            backgroundColor: XoloyColors.canyonRust,
+            // Del tema (no fijo a canyonRust): en Modo Tienda el acento es
+            // paintedMesa, ver XoloyTheme.tienda.
+            backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: XoloyColors.desertBloom,
             elevation: 4,
             icon: const Icon(Icons.qr_code_rounded),
