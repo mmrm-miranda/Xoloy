@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { query } from '../db.js';
 import { createOrder, type OrderItemInput } from '../lib/orders.js';
 import { HttpError, notFound } from '../lib/errors.js';
+import { requireAuth } from '../middleware/auth.js';
 import { createPeyQr } from '../services/pey.service.js';
 
 const router = Router();
@@ -35,7 +36,10 @@ router.get('/pedidos/:pedidoId/estado', async (req, res) => {
   if (!result.rowCount) return notFound(res); res.json(result.rows[0]);
 });
 
-router.post('/pos/cobrar', async (req, res) => {
+// Protegido: solo un usuario autenticado puede cobrar desde el POS. Nota: por
+// ahora solo confirma QUIÉN es (requireAuth), no que ese usuario sea dueño de
+// `empresaId` — falta la tabla usuarios↔empresas (fase de auth con roles).
+router.post('/pos/cobrar', requireAuth, async (req, res) => {
   const body = z.object({ empresaId: z.string().uuid(), items: z.array(item).min(1), concepto: z.string().max(120).optional() }).parse(req.body);
   res.status(201).json(await generateQr({ ...body, origen: 'pos' }));
 });

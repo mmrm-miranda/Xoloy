@@ -2,11 +2,15 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../db.js';
 import { HttpError, notFound } from '../lib/errors.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 const id = z.string().uuid();
 
-router.get('/empresas/:empresaId/finanzas', async (req, res) => {
+// Protegido: finanzas de la empresa (ventas, pedidos) no son públicas.
+// Mismo límite que /pos/cobrar: confirma quién es, no que sea dueño de la
+// empresa (pendiente de la tabla usuarios↔empresas).
+router.get('/empresas/:empresaId/finanzas', requireAuth, async (req, res) => {
   const empresaId = id.parse(req.params.empresaId);
   const company = await query('SELECT id FROM empresas WHERE id=$1', [empresaId]); if (!company.rowCount) return notFound(res);
   const [summary, transactions] = await Promise.all([

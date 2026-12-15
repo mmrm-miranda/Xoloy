@@ -48,6 +48,10 @@ export const config = {
   port: Number(process.env.PORT ?? 8080),
   databaseUrl: databaseUrlFromParts(),
   frontendOrigin: process.env.FRONTEND_ORIGIN ?? '*',
+  // Opcional a propósito: solo hace falta en las rutas protegidas con
+  // requireAuth. Sin ella el servidor arranca igual; esas rutas fallan con
+  // 500 explícito en vez de tumbar el arranque completo.
+  supabaseJwksUrl: process.env.SUPABASE_JWKS_URL ?? '',
   peyApiKey: required('PEY_API_KEY'),
   peyApiUrl: process.env.PEY_API_URL ?? 'https://api.pey.mx',
   peyWebhookSecret: process.env.PEY_WEBHOOK_SECRET ?? '',
