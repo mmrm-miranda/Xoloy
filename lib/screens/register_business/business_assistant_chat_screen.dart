@@ -1,8 +1,5 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:google_generative_ai/google_generative_ai.dart';
-import '../../../config/env.dart';
-import '../../config/gemini_service.dart';
+import '../../config/asistente_service.dart';
 import '../../core/theme/xoloy_colors.dart';
 import '../products/products_screen.dart';
 
@@ -20,60 +17,34 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
   final ScrollController _scrollController = ScrollController();
   final List<_ChatMessage> _messages = [];
   bool _isLoading = false;
-  ChatSession? _chat;
+
+  /// true cuando el asistente no está configurado o dejó de estar disponible:
+  /// la entrada queda deshabilitada para no seguir enviando mensajes en vano.
+  bool _asistenteApagado = false;
 
   @override
   void initState() {
     super.initState();
-    _initChat();
-  }
+    // El prompt del asistente vive en el backend: aquí solo se muestra el saludo.
+    _messages.add(_ChatMessage(
+      text: '¡Hola! Soy tu asistente de Xoloy. Estoy aquí para ayudarte a registrar tu negocio de forma rápida. ¿Cómo se llama tu negocio?',
+      isUser: false,
+    ));
 
-  void _initChat() {
-    // Sin clave inyectada no se construye el modelo: se avisa y el chat queda
-    // apagado en vez de reventar al arrancar.
-    if (!GeminiService().estaConfigurado) {
-      setState(() {
-        _messages.add(_ChatMessage(
-          text: GeminiService.mensajeNoConfigurado,
-          isUser: false,
-        ));
-      });
-      return;
+    // Sin URL configurada no se puede conversar: se avisa una sola vez y el
+    // campo de texto queda apagado.
+    if (!AsistenteService().estaConfigurado) {
+      _asistenteApagado = true;
+      _messages.add(_ChatMessage(
+        text: AsistenteService.mensajeNoConfigurado,
+        isUser: false,
+      ));
     }
-
-    _chat = GenerativeModel(
-      model: 'gemini-2.5-flash',
-      apiKey: Env.geminiApiKey,
-      systemInstruction: Content.system(
-        'Eres un asistente amigable de la app Xoloy para ayudar a registrar un negocio local. '
-        'Tu objetivo es recopilar 3 datos de forma conversacional y natural:\n'
-        '1. Nombre del negocio\n'
-        '2. Tipo de comercio (ej: Restaurante, Tienda, Servicios)\n'
-        '3. Dirección del negocio (calle y colonia)\n\n'
-        'Haz preguntas cortas. NO pidas los 3 datos al mismo tiempo en el primer mensaje. '
-        'Inicia la conversación saludando y preguntando el nombre del negocio.\n'
-        'Una vez que hayas recopilado los 3 datos, agradece, despídete y AL FINAL de tu último mensaje, debes incluir ESTRICTAMENTE un bloque JSON con los datos recopilados en este formato exacto:\n'
-        '```json\n{"nombre": "...", "tipo": "...", "direccion": "..."}\n```'
-      ),
-    ).startChat();
-
-    setState(() {
-      _messages.add(_ChatMessage(text: '¡Hola! Soy tu asistente de Xoloy. Estoy aquí para ayudarte a registrar tu negocio de forma rápida. ¿Cómo se llama tu negocio?', isUser: false));
-    });
   }
 
   Future<void> _sendMessage() async {
     final text = _controller.text.trim();
-    if (text.isEmpty || _isLoading) return;
-
-    final chat = _chat;
-    if (chat == null) {
-      // Sin clave no hay conversación: se avisa y no se envía nada.
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(GeminiService.mensajeNoConfigurado)),
-      );
-      return;
-    }
+    if (text.isEmpty || _isLoading || _asistenteApagado) return;
 
     setState(() {
       _messages.add(_ChatMessage(text: text, isUser: true));
@@ -83,46 +54,48 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
     _scrollToBottom();
 
     try {
-      final response = await chat.sendMessage(Content.text(text));
-      String rawText = response.text ?? 'Lo siento, no entendí eso.';
-      String cleanedResponse = rawText;
-      Map<String, dynamic>? businessData;
+      // Se envía la conversación completa; el backend decide qué hacer con ella.
+      final historial = _messages
+          .map((msg) => MensajeAsistente(texto: msg.text, deUsuario: msg.isUser))
+          .toList();
 
-      if (rawText.contains('```json')) {
-        try {
-          final startIndex = rawText.indexOf('```json') + 7;
-          final endIndex = rawText.indexOf('```', startIndex);
-          final jsonStr = rawText.substring(startIndex, endIndex).trim();
-          businessData = jsonDecode(jsonStr);
-          cleanedResponse = rawText.substring(0, rawText.indexOf('```json')).trim();
-        } catch (e) {
-          debugPrint("Error parsing JSON: $e");
-        }
-      }
+      final resultado = await AsistenteService().responder(
+        intent: IntentAsistente.registroNegocio,
+        mensajes: historial,
+      );
 
       setState(() {
-        if (cleanedResponse.isNotEmpty) {
-          _messages.add(_ChatMessage(text: cleanedResponse, isUser: false));
+        _messages.add(_ChatMessage(text: resultado.respuesta, isUser: false));
+        // Si el asistente dejó de estar disponible, se apaga la entrada.
+        if (!resultado.disponible) {
+          _asistenteApagado = true;
         }
-        if (businessData == null) {
+        // Con datos de negocio se mantiene el indicador mientras se guarda.
+        if (resultado.datosNegocio == null) {
           _isLoading = false;
         }
       });
       _scrollToBottom();
 
-      if (businessData != null) {
-        await _createBusiness(businessData);
+      final datosNegocio = resultado.datosNegocio;
+      if (datosNegocio != null) {
+        await _createBusiness(datosNegocio);
       }
     } catch (e) {
+      // `responder` no lanza, pero se protege la interfaz ante cualquier fallo.
+      debugPrint('Error inesperado al conversar con el asistente: $e');
       setState(() {
-        _messages.add(_ChatMessage(text: 'Error de conexión: $e', isUser: false));
+        _messages.add(_ChatMessage(
+          text: AsistenteService.mensajeErrorRed,
+          isUser: false,
+        ));
         _isLoading = false;
       });
       _scrollToBottom();
     }
   }
 
-  Future<void> _createBusiness(Map<String, dynamic> data) async {
+  Future<void> _createBusiness(DatosNegocio datos) async {
     try {
       // TODO: guardar negocio en Supabase (incluir geolocalización)
       const negocioId = 'temp-negocio-id';
@@ -140,8 +113,8 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
         MaterialPageRoute(
           builder: (_) => ProductsScreen(
             negocioId: negocioId,
-            businessName: data['nombre'] ?? 'Mi Negocio',
-            businessSubtitle: '${data['tipo']} · ${data['direccion']}',
+            businessName: datos.nombre,
+            businessSubtitle: '${datos.tipo} · ${datos.direccion}',
             categories: const [],
             onAddProduct: () {},
             onPublish: () {},
@@ -149,11 +122,12 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
         ),
       );
     } catch (e) {
+      debugPrint('Error al registrar el negocio: $e');
       setState(() => _isLoading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al guardar negocio: $e'),
+            content: const Text('No pude registrar el negocio. Inténtalo de nuevo.'),
             backgroundColor: XoloyColors.canyonRust,
           ),
         );
@@ -307,6 +281,7 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
             Expanded(
               child: TextField(
                 controller: _controller,
+                enabled: !_asistenteApagado,
                 onSubmitted: (_) => _sendMessage(),
                 textInputAction: TextInputAction.send,
                 decoration: InputDecoration(
@@ -323,7 +298,7 @@ class _BusinessAssistantChatScreenState extends State<BusinessAssistantChatScree
             ),
             const SizedBox(width: 8),
             GestureDetector(
-              onTap: _sendMessage,
+              onTap: _asistenteApagado ? null : _sendMessage,
               child: CircleAvatar(
                 radius: 24,
                 backgroundColor: XoloyColors.canyonRust,

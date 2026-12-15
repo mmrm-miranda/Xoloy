@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../config/gemini_service.dart';
+import '../config/asistente_service.dart';
 import '../core/theme/xoloy_colors.dart';
 import 'mapa_usuario/mapa_usuario_screen.dart';
 
@@ -15,8 +15,6 @@ class _ChatScreenState extends State<ChatScreen> {
   final ScrollController _scrollController = ScrollController();
   final List<_ChatMessage> _messages = [];
   bool _isLoading = false;
-  int _emptyStateStep = 1;
-  String _selectedPersona = '';
 
   Future<void> _sendMessage() async {
     final text = _controller.text.trim();
@@ -29,10 +27,19 @@ class _ChatScreenState extends State<ChatScreen> {
     });
     _scrollToBottom();
 
-    final response = await GeminiService().sendMessage(text);
+    // Se envía la conversación completa tal como está en pantalla; el backend
+    // decide qué responder y aquí solo se muestra el resultado ya amigable.
+    final historial = _messages
+        .map((msg) => MensajeAsistente(texto: msg.text, deUsuario: msg.isUser))
+        .toList();
+
+    final resultado = await AsistenteService().responder(
+      intent: IntentAsistente.chatGeneral,
+      mensajes: historial,
+    );
 
     setState(() {
-      _messages.add(_ChatMessage(text: response, isUser: false));
+      _messages.add(_ChatMessage(text: resultado.respuesta, isUser: false));
       _isLoading = false;
     });
     _scrollToBottom();
@@ -68,14 +75,24 @@ class _ChatScreenState extends State<ChatScreen> {
             CircleAvatar(
               radius: 16,
               backgroundColor: color,
-              child: const Icon(Icons.smart_toy, color: XoloyColors.desertBloom, size: 18),
+              child: const Icon(
+                Icons.smart_toy,
+                color: XoloyColors.desertBloom,
+                size: 18,
+              ),
             ),
             const SizedBox(width: 10),
             const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('DEREDITO', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-                Text('Powered by Gemini', style: TextStyle(fontSize: 11, color: XoloyColors.grisXolo)),
+                Text(
+                  'DEREDITO',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  'Powered by Gemini',
+                  style: TextStyle(fontSize: 11, color: XoloyColors.grisXolo),
+                ),
               ],
             ),
           ],
@@ -90,10 +107,15 @@ class _ChatScreenState extends State<ChatScreen> {
                 ? _buildEmptyState(color)
                 : ListView.builder(
                     controller: _scrollController,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     itemCount: _messages.length + (_isLoading ? 1 : 0),
                     itemBuilder: (context, index) {
-                      if (index == _messages.length) return _buildTypingIndicator(color);
+                      if (index == _messages.length) {
+                        return _buildTypingIndicator(color);
+                      }
                       return _buildBubble(_messages[index], color);
                     },
                   ),
@@ -105,99 +127,73 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _buildEmptyState(Color color) {
-    if (_emptyStateStep == 1) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.smart_toy_outlined, size: 64, color: color.withValues(alpha: 0.4)),
-            const SizedBox(height: 16),
-            const Text('Para darte mejores respuestas...', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-            const SizedBox(height: 8),
-            const Text(
-              '¿Eres residente local o estás de visita?',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: XoloyColors.grisXolo, fontSize: 14),
-            ),
-            const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: () {
-                    setState(() {
-                      _selectedPersona = 'residente local';
-                      _emptyStateStep = 2;
-                    });
-                  },
-                  icon: const Icon(Icons.home_rounded),
-                  label: const Text('Soy Local'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: color,
-                    foregroundColor: XoloyColors.desertBloom,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    setState(() {
-                      _selectedPersona = 'turista visitando la ciudad';
-                      _emptyStateStep = 2;
-                    });
-                  },
-                  icon: const Icon(Icons.flight_takeoff_rounded),
-                  label: const Text('Soy Turista'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: XoloyColors.desertLichen,
-                    foregroundColor: XoloyColors.paintedMesa,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-    } else {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.explore_outlined, size: 64, color: color.withValues(alpha: 0.4)),
-            const SizedBox(height: 16),
-            Text('Genial, $_selectedPersona.', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-            const SizedBox(height: 8),
-            const Text(
-              '¿Qué te gustaría hacer hoy?',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: XoloyColors.grisXolo, fontSize: 14),
-            ),
-            const SizedBox(height: 24),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              alignment: WrapAlignment.center,
-              children: [
-                _buildActivityButton(color, Icons.restaurant, 'Comer rico', 'salir a comer a un buen lugar'),
-                _buildActivityButton(color, Icons.museum, 'Explorar', 'conocer lugares turísticos y culturales'),
-                _buildActivityButton(color, Icons.shopping_bag, 'Ir de compras', 'ir de compras por la ciudad'),
-                _buildActivityButton(color, Icons.local_activity, 'Entretenimiento', 'buscar actividades de entretenimiento'),
-              ],
-            ),
-          ],
-        ),
-      );
-    }
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.explore_outlined,
+            size: 64,
+            color: color.withValues(alpha: 0.4),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            '¿Qué te gustaría hacer hoy?',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Elige una idea o escribe tu pregunta.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: XoloyColors.grisXolo, fontSize: 14),
+          ),
+          const SizedBox(height: 24),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            alignment: WrapAlignment.center,
+            children: [
+              _buildActivityButton(
+                color,
+                Icons.restaurant,
+                'Comer rico',
+                'salir a comer a un buen lugar',
+              ),
+              _buildActivityButton(
+                color,
+                Icons.museum,
+                'Explorar',
+                'conocer lugares turísticos y culturales',
+              ),
+              _buildActivityButton(
+                color,
+                Icons.shopping_bag,
+                'Ir de compras',
+                'ir de compras por la ciudad',
+              ),
+              _buildActivityButton(
+                color,
+                Icons.local_activity,
+                'Entretenimiento',
+                'buscar actividades de entretenimiento',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
-  Widget _buildActivityButton(Color color, IconData icon, String label, String action) {
+  Widget _buildActivityButton(
+    Color color,
+    IconData icon,
+    String label,
+    String action,
+  ) {
     return ElevatedButton.icon(
       onPressed: () {
-        _controller.text = 'Hola, soy $_selectedPersona. Me gustaría $action. ¿Qué lugares o negocios locales me recomiendas?';
+        _controller.text =
+            'Hola, me gustaría $action. ¿Qué lugares o negocios locales me recomiendas?';
         _sendMessage();
       },
       icon: Icon(icon, size: 18),
@@ -218,7 +214,9 @@ class _ChatScreenState extends State<ChatScreen> {
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.75,
+        ),
         decoration: BoxDecoration(
           color: msg.isUser ? color : XoloyColors.tarjetaClara,
           borderRadius: BorderRadius.only(
@@ -227,7 +225,9 @@ class _ChatScreenState extends State<ChatScreen> {
             bottomLeft: Radius.circular(msg.isUser ? 18 : 4),
             bottomRight: Radius.circular(msg.isUser ? 4 : 18),
           ),
-          border: msg.isUser ? null : Border.all(color: XoloyColors.desertLichen, width: 1),
+          border: msg.isUser
+              ? null
+              : Border.all(color: XoloyColors.desertLichen, width: 1),
           boxShadow: [
             BoxShadow(
               color: XoloyColors.adobeRidge.withValues(alpha: 0.08),
@@ -242,7 +242,9 @@ class _ChatScreenState extends State<ChatScreen> {
             Text(
               msg.text,
               style: TextStyle(
-                color: msg.isUser ? XoloyColors.desertBloom : XoloyColors.textoOscuro,
+                color: msg.isUser
+                    ? XoloyColors.desertBloom
+                    : XoloyColors.textoOscuro,
                 fontSize: 14,
               ),
             ),
@@ -252,16 +254,26 @@ class _ChatScreenState extends State<ChatScreen> {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const MapaUsuarioScreen()));
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const MapaUsuarioScreen(),
+                      ),
+                    );
                   },
                   icon: const Icon(Icons.map_outlined, size: 18),
-                  label: const Text('Ver ruta en el mapa', style: TextStyle(fontWeight: FontWeight.bold)),
+                  label: const Text(
+                    'Ver ruta en el mapa',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: XoloyColors.canyonRust,
                     foregroundColor: XoloyColors.desertBloom,
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
               ),
@@ -331,7 +343,10 @@ class _ChatScreenState extends State<ChatScreen> {
                     borderRadius: BorderRadius.circular(24),
                     borderSide: BorderSide.none,
                   ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                 ),
               ),
             ),
@@ -350,7 +365,11 @@ class _ChatScreenState extends State<ChatScreen> {
                           strokeWidth: 2,
                         ),
                       )
-                    : const Icon(Icons.send_rounded, color: XoloyColors.desertBloom, size: 20),
+                    : const Icon(
+                        Icons.send_rounded,
+                        color: XoloyColors.desertBloom,
+                        size: 20,
+                      ),
               ),
             ),
           ],
@@ -382,8 +401,14 @@ class _DotState extends State<_Dot> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 600))..repeat(reverse: true);
-    _anim = Tween(begin: 0.4, end: 1.0).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 600),
+    )..repeat(reverse: true);
+    _anim = Tween(
+      begin: 0.4,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
     Future.delayed(Duration(milliseconds: widget.delay), () {
       if (mounted) _ctrl.forward();
     });
