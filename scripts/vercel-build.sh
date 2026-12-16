@@ -15,4 +15,6 @@ flutter pub get
 flutter build web --release \
   --dart-define=ASISTENTE_API_URL="${ASISTENTE_API_URL:-}" \
   --dart-define=GOOGLE_MAPS_API_KEY="${GOOGLE_MAPS_API_KEY:-}" \
-  --dart-define=ORS_API_KEY="${ORS_API_KEY:-}"
+  --dart-define=ORS_API_KEY="${ORS_API_KEY:-}" \
+  --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
+  --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:-}"

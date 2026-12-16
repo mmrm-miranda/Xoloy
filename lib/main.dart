@@ -11,12 +11,19 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Vacío = Supabase apagado (la app arranca igual, sin crash), igual que
-  // el patrón ya usado para ASISTENTE_API_URL en Env.
+  // el patrón ya usado para ASISTENTE_API_URL en Env. El try/catch es
+  // igual de importante: Supabase.initialize() corre antes de runApp(), así
+  // que una excepción aquí sin atrapar deja la pantalla en blanco para
+  // siempre, sin ningún aviso en la UI (solo en la consola del navegador).
   if (Env.supabaseUrl.isNotEmpty && Env.supabasePublishableKey.isNotEmpty) {
-    await Supabase.initialize(
-      url: Env.supabaseUrl,
-      publishableKey: Env.supabasePublishableKey,
-    );
+    try {
+      await Supabase.initialize(
+        url: Env.supabaseUrl,
+        publishableKey: Env.supabasePublishableKey,
+      );
+    } catch (e) {
+      debugPrint('Error inicializando Supabase: $e');
+    }
   } else {
     debugPrint('Supabase desactivado: faltan SUPABASE_URL/SUPABASE_PUBLISHABLE_KEY.');
   }
