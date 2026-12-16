@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../config/asistente_service.dart';
+import '../../config/catalogo_service.dart';
 import '../../core/providers/empresa_activa_provider.dart';
 import '../../core/theme/xoloy_colors.dart';
 import '../../core/widgets/pago_confirmado.dart';
@@ -39,11 +40,12 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           .select()
           .eq('empresa_id', empresaId)
           .order('orden_visual');
+      // Se traen todos (no solo `disponible = true`): el negocio necesita
+      // ver también lo que marcó como agotado para poder reactivarlo.
       final productos = await cliente
           .from('productos')
           .select()
           .eq('empresa_id', empresaId)
-          .eq('disponible', true)
           .order('orden_visual');
       if (!mounted) return;
       setState(() {
@@ -100,6 +102,33 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   double get _total =>
       _carrito.values.fold(0, (suma, item) => suma + item.subtotal);
 
+  /// Abre el formulario de alta/edición de producto en una hoja inferior.
+  /// Sin [productoExistente] crea uno nuevo (y de paso una categoría si el
+  /// negocio todavía no tiene ninguna); con uno, edita nombre/precio/
+  /// disponibilidad.
+  Future<void> _abrirFormularioProducto({
+    Map<String, dynamic>? productoExistente,
+  }) async {
+    final empresa = ref.read(empresaActivaProvider);
+    if (empresa == null) return;
+    final guardado = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: XoloyColors.desertBloom,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => _FormularioProducto(
+        empresaId: empresa.id,
+        categorias: _categorias,
+        productoExistente: productoExistente,
+      ),
+    );
+    if (guardado == true) {
+      await _cargarCatalogo(empresa.id);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final empresa = ref.watch(empresaActivaProvider);
@@ -124,6 +153,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         title: Text('Vender · ${empresa.nombre}'),
         actions: [
           IconButton(
+            tooltip: 'Agregar producto',
+            icon: const Icon(Icons.add_box_rounded),
+            onPressed: () => _abrirFormularioProducto(),
+          ),
+          IconButton(
             tooltip: 'Cambiar de negocio',
             icon: const Icon(Icons.swap_horiz_rounded),
             onPressed: () {
@@ -141,13 +175,24 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               child: CircularProgressIndicator(color: XoloyColors.canyonRust),
             )
           : _categorias.isEmpty && _productos.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Este negocio todavía no tiene catálogo cargado en Supabase.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: XoloyColors.grisXolo),
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Este negocio todavía no tiene catálogo cargado.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: XoloyColors.grisXolo),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(
+                      onPressed: () => _abrirFormularioProducto(),
+                      icon: const Icon(Icons.add_box_rounded, size: 18),
+                      label: const Text('Agregar el primer producto'),
+                    ),
+                  ],
                 ),
               ),
             )
@@ -182,6 +227,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               cantidadEnCarrito: _carrito[producto['id']]?.cantidad ?? 0,
               onAgregar: () => _agregarAlCarrito(producto),
               onQuitar: () => _quitarDelCarrito(producto['id'] as String),
+              onEditar: () =>
+                  _abrirFormularioProducto(productoExistente: producto),
             ),
           const SizedBox(height: 12),
         ],
@@ -242,16 +289,19 @@ class _FilaVenta extends StatelessWidget {
     required this.cantidadEnCarrito,
     required this.onAgregar,
     required this.onQuitar,
+    required this.onEditar,
   });
 
   final Map<String, dynamic> producto;
   final int cantidadEnCarrito;
   final VoidCallback onAgregar;
   final VoidCallback onQuitar;
+  final VoidCallback onEditar;
 
   @override
   Widget build(BuildContext context) {
     final precio = (producto['precio_mxn'] as num).toDouble();
+    final disponible = producto['disponible'] as bool? ?? true;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -261,51 +311,336 @@ class _FilaVenta extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: XoloyColors.desertLichen, width: 1),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  producto['nombre'] as String,
-                  style: const TextStyle(
-                    color: XoloyColors.textoOscuro,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
+      child: Opacity(
+        opacity: disponible ? 1 : 0.5,
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    producto['nombre'] as String,
+                    style: const TextStyle(
+                      color: XoloyColors.textoOscuro,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
                   ),
-                ),
-                Text(
-                  formatearPesos(precio),
-                  style: const TextStyle(
-                    color: XoloyColors.canyonRust,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                  Row(
+                    children: [
+                      Text(
+                        formatearPesos(precio),
+                        style: const TextStyle(
+                          color: XoloyColors.canyonRust,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (!disponible) ...[
+                        const SizedBox(width: 8),
+                        const Text(
+                          'No disponible',
+                          style: TextStyle(
+                            color: XoloyColors.grisXolo,
+                            fontSize: 12,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          if (cantidadEnCarrito > 0) ...[
             IconButton(
-              onPressed: onQuitar,
+              onPressed: onEditar,
               icon: const Icon(
-                Icons.remove_circle_outline,
+                Icons.edit_outlined,
                 color: XoloyColors.grisXolo,
+                size: 20,
               ),
               visualDensity: VisualDensity.compact,
             ),
+            if (disponible) ...[
+              if (cantidadEnCarrito > 0) ...[
+                IconButton(
+                  onPressed: onQuitar,
+                  icon: const Icon(
+                    Icons.remove_circle_outline,
+                    color: XoloyColors.grisXolo,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
+                Text(
+                  '$cantidadEnCarrito',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
+                ),
+              ],
+              IconButton(
+                onPressed: onAgregar,
+                icon: const Icon(
+                  Icons.add_circle,
+                  color: XoloyColors.canyonRust,
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Alta/edición de un producto real: nombre, precio y disponibilidad; al
+/// crear uno nuevo también permite elegir o crear la categoría. Escribe
+/// contra el backend ([CatalogoService]), que guarda directo en la misma
+/// base de Supabase que lee el cliente.
+class _FormularioProducto extends StatefulWidget {
+  const _FormularioProducto({
+    required this.empresaId,
+    required this.categorias,
+    this.productoExistente,
+  });
+
+  final String empresaId;
+  final List<Map<String, dynamic>> categorias;
+  final Map<String, dynamic>? productoExistente;
+
+  @override
+  State<_FormularioProducto> createState() => _FormularioProductoState();
+}
+
+class _FormularioProductoState extends State<_FormularioProducto> {
+  final _nombreCtrl = TextEditingController();
+  final _precioCtrl = TextEditingController();
+  final _categoriaNuevaCtrl = TextEditingController();
+  String? _categoriaId;
+  bool _nuevaCategoria = false;
+  bool _disponible = true;
+  bool _guardando = false;
+  String? _error;
+
+  bool get _esEdicion => widget.productoExistente != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final producto = widget.productoExistente;
+    if (producto != null) {
+      _nombreCtrl.text = producto['nombre'] as String;
+      _precioCtrl.text = (producto['precio_mxn'] as num).toString();
+      _disponible = producto['disponible'] as bool? ?? true;
+    } else if (widget.categorias.isNotEmpty) {
+      _categoriaId = widget.categorias.first['id'] as String;
+    } else {
+      _nuevaCategoria = true;
+    }
+  }
+
+  @override
+  void dispose() {
+    _nombreCtrl.dispose();
+    _precioCtrl.dispose();
+    _categoriaNuevaCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _guardar() async {
+    final nombre = _nombreCtrl.text.trim();
+    final precio = double.tryParse(
+      _precioCtrl.text.trim().replaceAll(',', '.'),
+    );
+    if (nombre.length < 2 || precio == null || precio <= 0) {
+      setState(() => _error = 'Revisa el nombre y el precio.');
+      return;
+    }
+
+    setState(() {
+      _guardando = true;
+      _error = null;
+    });
+
+    if (_esEdicion) {
+      final producto = widget.productoExistente!;
+      final resultado = await CatalogoService().actualizarProducto(
+        empresaId: widget.empresaId,
+        productoId: producto['id'] as String,
+        nombre: nombre,
+        precioMxn: precio,
+        disponible: _disponible,
+      );
+      if (!mounted) return;
+      if (resultado == null) {
+        setState(() {
+          _guardando = false;
+          _error = 'No se pudo guardar. Intenta de nuevo.';
+        });
+        return;
+      }
+      Navigator.pop(context, true);
+      return;
+    }
+
+    var categoriaId = _categoriaId;
+    if (_nuevaCategoria) {
+      final nombreCategoria = _categoriaNuevaCtrl.text.trim();
+      if (nombreCategoria.length < 2) {
+        setState(() {
+          _guardando = false;
+          _error = 'Escribe el nombre de la categoría.';
+        });
+        return;
+      }
+      final categoria = await CatalogoService().crearCategoria(
+        empresaId: widget.empresaId,
+        nombre: nombreCategoria,
+      );
+      if (!mounted) return;
+      if (categoria == null) {
+        setState(() {
+          _guardando = false;
+          _error = 'No se pudo crear la categoría.';
+        });
+        return;
+      }
+      categoriaId = categoria['id'] as String;
+    }
+
+    if (categoriaId == null) {
+      setState(() {
+        _guardando = false;
+        _error = 'Elige o crea una categoría.';
+      });
+      return;
+    }
+
+    final resultado = await CatalogoService().crearProducto(
+      empresaId: widget.empresaId,
+      categoriaId: categoriaId,
+      nombre: nombre,
+      precioMxn: precio,
+    );
+    if (!mounted) return;
+    if (resultado == null) {
+      setState(() {
+        _guardando = false;
+        _error = 'No se pudo crear el producto. Intenta de nuevo.';
+      });
+      return;
+    }
+    Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 20,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Text(
-              '$cantidadEnCarrito',
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+              _esEdicion ? 'Editar producto' : 'Nuevo producto',
+              style: const TextStyle(
+                color: XoloyColors.paintedMesa,
+                fontWeight: FontWeight.w800,
+                fontSize: 18,
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _nombreCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Nombre del producto',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _precioCtrl,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Precio (MXN)',
+                prefixText: r'$ ',
+              ),
+            ),
+            if (!_esEdicion) ...[
+              const SizedBox(height: 12),
+              if (widget.categorias.isNotEmpty && !_nuevaCategoria) ...[
+                DropdownButtonFormField<String>(
+                  value: _categoriaId,
+                  decoration: const InputDecoration(labelText: 'Categoría'),
+                  items: [
+                    for (final categoria in widget.categorias)
+                      DropdownMenuItem(
+                        value: categoria['id'] as String,
+                        child: Text(categoria['nombre'] as String),
+                      ),
+                  ],
+                  onChanged: (valor) => setState(() => _categoriaId = valor),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _nuevaCategoria = true),
+                  child: const Text('+ Nueva categoría'),
+                ),
+              ] else ...[
+                TextField(
+                  controller: _categoriaNuevaCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre de la nueva categoría',
+                  ),
+                ),
+                if (widget.categorias.isNotEmpty)
+                  TextButton(
+                    onPressed: () => setState(() => _nuevaCategoria = false),
+                    child: const Text('Usar una categoría existente'),
+                  ),
+              ],
+            ],
+            if (_esEdicion) ...[
+              const SizedBox(height: 4),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Disponible para la venta'),
+                value: _disponible,
+                onChanged: (valor) => setState(() => _disponible = valor),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: const TextStyle(
+                  color: XoloyColors.canyonRust,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _guardando ? null : _guardar,
+              child: _guardando
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(_esEdicion ? 'Guardar cambios' : 'Crear producto'),
             ),
           ],
-          IconButton(
-            onPressed: onAgregar,
-            icon: const Icon(Icons.add_circle, color: XoloyColors.canyonRust),
-            visualDensity: VisualDensity.compact,
-          ),
-        ],
+        ),
       ),
     );
   }
