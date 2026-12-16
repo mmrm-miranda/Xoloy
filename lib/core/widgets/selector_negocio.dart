@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../config/env.dart';
 import '../providers/empresa_activa_provider.dart';
 import '../theme/xoloy_colors.dart';
 
@@ -22,6 +23,11 @@ class _SelectorNegocioState extends ConsumerState<SelectorNegocio> {
   List<Map<String, dynamic>> _negocios = [];
   bool _cargando = true;
 
+  /// null = sin error; con texto = por qué no se pudo cargar (se muestra en
+  /// vez de "no hay negocios", que antes aparecía igual para una lista
+  /// vacía real y para una conexión fallida.
+  String? _error;
+
   @override
   void initState() {
     super.initState();
@@ -29,6 +35,15 @@ class _SelectorNegocioState extends ConsumerState<SelectorNegocio> {
   }
 
   Future<void> _cargar() async {
+    if (Env.supabaseUrl.isEmpty || Env.supabasePublishableKey.isEmpty) {
+      setState(() {
+        _cargando = false;
+        _error =
+            'Supabase no está configurado en este build (faltan '
+            'SUPABASE_URL/SUPABASE_PUBLISHABLE_KEY al compilar).';
+      });
+      return;
+    }
     try {
       final filas = await Supabase.instance.client
           .from('empresas')
@@ -40,8 +55,12 @@ class _SelectorNegocioState extends ConsumerState<SelectorNegocio> {
         _cargando = false;
       });
     } catch (e) {
+      debugPrint('SELECTOR_NEGOCIO_ERROR $e');
       if (!mounted) return;
-      setState(() => _cargando = false);
+      setState(() {
+        _cargando = false;
+        _error = 'No se pudo conectar con Supabase: $e';
+      });
     }
   }
 
@@ -69,6 +88,19 @@ class _SelectorNegocioState extends ConsumerState<SelectorNegocio> {
           if (_cargando)
             const Center(
               child: CircularProgressIndicator(color: XoloyColors.canyonRust),
+            )
+          else if (_error != null)
+            Row(
+              children: [
+                const Icon(Icons.error_outline, color: XoloyColors.canyonRust),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(color: XoloyColors.canyonRust),
+                  ),
+                ),
+              ],
             )
           else if (_negocios.isEmpty)
             const Text(
