@@ -8,6 +8,7 @@ import '../../core/widgets/xoloy_header.dart';
 import '../../core/widgets/xoloy_footer.dart';
 import '../../core/widgets/xoloy_lugar_card.dart';
 import '../../core/widgets/xoloy_sidebar.dart';
+import '../selector_negocio_screen.dart';
 
 /// Pantalla de inicio en Modo Usuario: saludo, buscador real que filtra las
 /// categorías y tarjetas expandibles, con la mascota sola a la izquierda.
@@ -57,7 +58,16 @@ class _HomeUsuarioScreenState extends ConsumerState<HomeUsuarioScreen> {
 
   void _irAPerfil() => Navigator.pushNamed(context, AppRoutes.perfil);
 
-  void _cambiarAModoTienda() {
+  /// Antes de entrar a Modo Tienda pide elegir un negocio real (no hay
+  /// registro/auth real todavía, ver [SelectorNegocioScreen]): así Xolito,
+  /// el POS y el resto del panel saben contra qué negocio están operando
+  /// desde el primer momento, no solo al llegar al POS.
+  Future<void> _cambiarAModoTienda() async {
+    final eligio = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const SelectorNegocioScreen()),
+    );
+    if (eligio != true || !mounted) return;
     ref.read(modoTiendaProvider.notifier).setTienda();
     Navigator.pushReplacementNamed(context, AppRoutes.homeTienda);
   }
@@ -131,9 +141,7 @@ class _HomeUsuarioScreenState extends ConsumerState<HomeUsuarioScreen> {
         final altoTarjetas = alto >= 950
             ? 520.0
             : (alto >= 800 ? 430.0 : 400.0);
-        final mascotaAlto = alto >= 950
-            ? 300.0
-            : (alto >= 800 ? 265.0 : 240.0);
+        final mascotaAlto = alto >= 950 ? 300.0 : (alto >= 800 ? 265.0 : 240.0);
         final mascotaAncho = mascotaAlto * 0.875;
 
         // Tope de la ilustración de las tarjetas: se decide aquí,
@@ -671,4 +679,3 @@ String _sinTildes(String texto) {
   }
   return salida.toString();
 }
-
