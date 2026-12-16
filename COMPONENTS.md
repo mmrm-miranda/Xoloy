@@ -54,6 +54,24 @@
 - Cuándo usarlo: en cualquier pantalla que necesite chatear con el asistente Xolito (lo usan `chat_screen.dart` y `business_assistant_chat_screen.dart`).
 - Cuándo NO usarlo: para llamar directamente a un proveedor de IA (Gemini u otro) desde el cliente; esa integración vive solo en el backend.
 
+## PanelIlustracion — [tipo: componente]
+- Ruta: `lib/screens/register/widgets/panel_ilustracion.dart`
+- Qué hace: panel de ilustración del registro en panel dividido. En pantalla ancha es el gran panel blanco izquierdo recortado con un borde derecho ondulado (curva orgánica, no recta) que muestra la ilustración del modo sobre una mancha de fondo suave, con título y descripción; en pantalla angosta (`compacto: true`) se apila arriba como banda compacta con esquinas inferiores redondeadas. La ilustración cambia con fundido corto al alternar el asset.
+- Cuándo usarlo: en el lado izquierdo de la pantalla de registro dividida (`register_screen.dart`), cambiando `asset` según el modo (alebrije del usuario o kawaii de la tienda).
+- Cuándo NO usarlo: con alto sin acotado en su versión de panel completo (mide el alto disponible; en ese caso usa `compacto: true`), ni como contenido scrollable de una pantalla completa sin el marco dividido.
+
+## RegistroUsuarioContenido — [tipo: componente]
+- Ruta: `lib/screens/register_usuario/widgets/registro_usuario_contenido.dart`
+- Qué hace: cuerpo completo del registro de usuario sin Scaffold ni encabezado: controladores, validación con `validarTelefono`, guardado del perfil (`Navigator.popUntil` a la raíz al terminar) y el formulario (`RegisterUsuarioForm`). Acepta un `pie` opcional que se pinta al final del formulario.
+- Cuándo usarlo: dentro de cualquier marco que quiera el formulario de usuario — lo usan `RegisterUsuarioScreen` (ruta `/registro-usuario`) y el panel dividido de `RegisterScreen`.
+- Cuándo NO usarlo: como pantalla completa por sí solo (no trae Scaffold, header ni fondo); para eso está `RegisterUsuarioScreen`.
+
+## RegistroNegocioContenido — [tipo: componente]
+- Ruta: `lib/screens/register_business/widgets/registro_negocio_contenido.dart`
+- Qué hace: cuerpo completo del registro de negocio sin Scaffold ni header: controladores, geolocación con `Geolocator` + reverse geocode, validación, guardado (`_irATienda` al panel de tienda), entrada demo, la barra fija con "Entrar a mi tienda" y "Probar la Tienda Demo", y un `pie` opcional al final del formulario.
+- Cuándo usarlo: dentro de cualquier marco que quiera el formulario de negocio — lo usan `RegisterBusinessScreen` (ruta `/registro-negocio`) y el panel dividido de `RegisterScreen`.
+- Cuándo NO usarlo: como pantalla completa por sí solo (no trae Scaffold ni header); para eso está `RegisterBusinessScreen`.
+
 ## XoloyHeader — [tipo: componente]
 - Ruta: `lib/core/widgets/xoloy_header.dart`
 - Qué hace: barra superior con el logo, la marca "Xoloy", una etiqueta opcional del modo (`subtitulo`, p. ej. "Modo POS"), el control de letra grande (Aa) y el avatar, que cambia según el modo. La etiqueta se oculta cuando la marca no tiene hueco de sobra.

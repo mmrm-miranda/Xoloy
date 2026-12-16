@@ -50,9 +50,13 @@ class BusinessForm extends StatelessWidget {
           _etiqueta('Nombre del negocio'),
           TextField(
             controller: nombreController,
+            maxLength: 80,
             textCapitalization: TextCapitalization.words,
             style: const TextStyle(fontSize: 16, color: XoloyColors.textoOscuro),
-            decoration: const InputDecoration(hintText: 'Ej. Tortillería La Güera'),
+            decoration: const InputDecoration(
+              hintText: 'Ej. Tortillería La Güera',
+              counterText: '',
+            ),
           ),
           const SizedBox(height: 22),
           _etiqueta('¿Qué vendes?'),
@@ -90,21 +94,25 @@ class BusinessForm extends StatelessWidget {
           _etiqueta('WhatsApp del negocio'),
           TextField(
             controller: whatsappController,
+            maxLength: 20,
             keyboardType: TextInputType.phone,
             style: const TextStyle(fontSize: 16, color: XoloyColors.textoOscuro),
             decoration: const InputDecoration(
               hintText: 'Ej. 618 123 4567',
               helperText: 'Por aquí te llegan las cotizaciones y los pedidos. Es obligatorio.',
               helperMaxLines: 2,
+              counterText: '',
             ),
           ),
           const SizedBox(height: 22),
           _etiqueta('Dirección (opcional)'),
           TextField(
             controller: direccionController,
+            maxLength: 160,
             style: const TextStyle(fontSize: 16, color: XoloyColors.textoOscuro),
             decoration: InputDecoration(
               hintText: 'Calle, número, colonia',
+              counterText: '',
               suffixIcon: ubicacionCargando
                   ? const Padding(
                       padding: EdgeInsets.all(14),

@@ -1,28 +1,98 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/accesibilidad_provider.dart';
-import '../../core/router/app_router.dart';
 import '../../core/theme/xoloy_colors.dart';
+import '../register_business/widgets/registro_negocio_contenido.dart';
+import '../register_usuario/widgets/registro_usuario_contenido.dart';
+import 'widgets/panel_ilustracion.dart';
 import 'widgets/register_header.dart';
+import 'widgets/textos_registro.dart';
 
-/// Selector inicial del registro: elegir entre entrar como Usuario o
-/// registrar un Negocio, o seguir explorando como visitante.
-class RegisterScreen extends ConsumerWidget {
+/// Registro en panel dividido: a la izquierda la ilustración del modo elegido
+/// (alebrije de usuario o kawaii de tienda) y, sobre el fondo de color, el
+/// formulario a la derecha.
+///
+/// El interruptor "Registrarme como tienda" cambia DOS cosas a la vez en la
+/// misma pantalla, sin navegar: la ilustración del panel y el formulario.
+class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends ConsumerState<RegisterScreen> {
+  /// true = modo tienda: ilustración kawaii y formulario de negocio.
+  bool _esTienda = false;
+
+  /// Llaves de los dos formularios. Con ellas se le pregunta al formulario
+  /// montado si quedó algo escrito, justo antes de descartarlo al cambiar
+  /// de modo (el de negocio y el de usuario nunca conviven en pantalla).
+  final _claveUsuario = GlobalKey<RegistroUsuarioContenidoState>();
+  final _claveNegocio = GlobalKey<RegistroNegocioContenidoState>();
+
+  /// Cambia de modo (usuario ↔ tienda). Si el formulario que se va a
+  /// descartar tiene datos escritos, pide confirmación antes de borrarlo;
+  /// si está vacío, cambia directo.
+  Future<void> _cambiarModo(bool esTienda) async {
+    // Se revisa el formulario ACTUAL: es el que se perdería con el cambio.
+    final hayDatos = _esTienda
+        ? (_claveNegocio.currentState?.hayDatosEscritos ?? false)
+        : (_claveUsuario.currentState?.hayDatosEscritos ?? false);
+
+    if (hayDatos) {
+      final confirmado = await _confirmarCambioDeModo();
+      if (!confirmado) return;
+    }
+    if (!mounted) return;
+    setState(() => _esTienda = esTienda);
+  }
+
+  /// Diálogo de confirmación antes de descartar lo escrito. Devuelve true
+  /// solo si el usuario elige "Continuar"; cerrar con la barrera o con
+  /// "Cancelar" devuelve false y no cambia nada.
+  Future<bool> _confirmarCambioDeModo() async {
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: XoloyColors.tarjetaClara,
+        title: const Text('¿Cambiar de modo?'),
+        content: const Text('Cambiar de modo borrará lo que escribiste.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(
+              foregroundColor: XoloyColors.canyonRust,
+              textStyle: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            child: const Text('Continuar'),
+          ),
+        ],
+      ),
+    );
+    return confirmado ?? false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final escala = getTextScale(ref.watch(letraGrandeProvider));
 
     return MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(escala)),
       child: Scaffold(
         backgroundColor: XoloyColors.desertBloom,
         body: Column(
           children: [
             RegisterHeader(
-              titulo: '¿Cómo quieres usar Xoloy?',
-              subtitulo: 'Elige lo que más te sirva. Después puedes cambiar.',
+              titulo: _esTienda ? tituloRegistroNegocio : tituloRegistroUsuario,
+              subtitulo: _esTienda
+                  ? subtituloRegistroNegocio
+                  : subtituloRegistroUsuario,
               onBack: () => Navigator.maybePop(context),
             ),
             Expanded(
@@ -30,40 +100,54 @@ class RegisterScreen extends ConsumerWidget {
                 top: false,
                 child: LayoutBuilder(
                   builder: (context, limits) {
+                    // Corte de 720 ya usado en el proyecto con LayoutBuilder.
                     final esAncho = limits.maxWidth >= 720;
-                    final contenido = Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (esAncho)
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: const [
-                              Expanded(child: _OpcionUsuario()),
-                              SizedBox(width: 16),
-                              Expanded(child: _OpcionNegocio()),
-                            ],
-                          )
-                        else ...[
-                          const _OpcionUsuario(),
-                          const SizedBox(height: 16),
-                          const _OpcionNegocio(),
-                        ],
-                        const SizedBox(height: 24),
-                        const _SeguirComoVisitante(),
-                      ],
+
+                    final panel = PanelIlustracion(
+                      asset: _esTienda
+                          ? 'assets/almacen_t.png'
+                          : 'assets/principal_u.png',
+                      titulo: _esTienda ? 'Negocio' : 'Usuario',
+                      descripcion: _esTienda
+                          ? 'Recibe cotizaciones por WhatsApp, cobra en el '
+                              'mostrador y ten tus ventas a la mano.'
+                          : 'Pide, cotiza y paga en los comercios de tu zona. '
+                              'Tus intereses y tus compras quedan guardados '
+                              'en este dispositivo.',
+                      iconoRespaldo: _esTienda
+                          ? Icons.storefront_outlined
+                          : Icons.person_outline_rounded,
+                      compacto: !esAncho,
                     );
 
-                    return SingleChildScrollView(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: esAncho ? 40 : 20,
-                        vertical: 24,
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 880),
-                          child: contenido,
-                        ),
-                      ),
+                    final formulario = _Formulario(
+                      esTienda: _esTienda,
+                      onCambioModo: _cambiarModo,
+                      claveUsuario: _claveUsuario,
+                      claveNegocio: _claveNegocio,
+                    );
+
+                    if (esAncho) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(flex: 4, child: panel),
+                          Expanded(flex: 6, child: formulario),
+                        ],
+                      );
+                    }
+
+                    // Angosto: la ilustración se apila arriba y el formulario
+                    // ocupa el resto (con su propio scroll). El formulario va
+                    // con Expanded porque adentro tiene su propio Column con
+                    // Expanded: sin altura acotada directa, RenderFlex no
+                    // puede repartir y truena.
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        panel,
+                        Expanded(child: formulario),
+                      ],
                     );
                   },
                 ),
@@ -76,152 +160,124 @@ class RegisterScreen extends ConsumerWidget {
   }
 }
 
-// ── Opción: Usuario ────────────────────────────────────────────────────────────
-class _OpcionUsuario extends StatelessWidget {
-  const _OpcionUsuario();
+// ── Lado derecho: interruptor + formulario activo ──────────────────────────────
+class _Formulario extends StatelessWidget {
+  final bool esTienda;
+  final ValueChanged<bool> onCambioModo;
+  final GlobalKey<RegistroUsuarioContenidoState> claveUsuario;
+  final GlobalKey<RegistroNegocioContenidoState> claveNegocio;
 
-  @override
-  Widget build(BuildContext context) {
-    return _TarjetaOpcion(
-      icono: Icons.person_outline_rounded,
-      titulo: 'Usuario',
-      desc: 'Pide, cotiza y paga en los comercios de tu zona. '
-          'Tus intereses y tus compras quedan guardados en este dispositivo.',
-      etiqueta: 'Empezar como usuario',
-      onTap: () => Navigator.pushNamed(context, AppRoutes.registroUsuario),
-    );
-  }
-}
-
-// ── Opción: Negocio ────────────────────────────────────────────────────────────
-class _OpcionNegocio extends StatelessWidget {
-  const _OpcionNegocio();
-
-  @override
-  Widget build(BuildContext context) {
-    return _TarjetaOpcion(
-      icono: Icons.storefront_outlined,
-      titulo: 'Negocio',
-      desc: 'Recibe cotizaciones por WhatsApp, cobra en el mostrador '
-          'y ten tus ventas a la mano.',
-      etiqueta: 'Registrar mi negocio',
-      onTap: () => Navigator.pushNamed(context, AppRoutes.registroNegocio),
-    );
-  }
-}
-
-class _TarjetaOpcion extends StatefulWidget {
-  final IconData icono;
-  final String titulo;
-  final String desc;
-  final String etiqueta;
-  final VoidCallback onTap;
-
-  const _TarjetaOpcion({
-    required this.icono,
-    required this.titulo,
-    required this.desc,
-    required this.etiqueta,
-    required this.onTap,
+  const _Formulario({
+    required this.esTienda,
+    required this.onCambioModo,
+    required this.claveUsuario,
+    required this.claveNegocio,
   });
 
   @override
-  State<_TarjetaOpcion> createState() => _TarjetaOpcionState();
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, limits) {
+        // Mismo corte y mismo margen que usa RegistroUsuarioContenido, para
+        // que la tarjeta del interruptor quede alineada con los campos.
+        final esAncho = limits.maxWidth >= 720;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(esAncho ? 40 : 20, 16,
+                  esAncho ? 40 : 20, 4),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: _TarjetaModo(
+                    esTienda: esTienda,
+                    onCambio: onCambioModo,
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: esTienda
+                  ? RegistroNegocioContenido(
+                      key: claveNegocio,
+                      pie: const _SeguirComoVisitante(),
+                    )
+                  : RegistroUsuarioContenido(
+                      key: claveUsuario,
+                      pie: const _SeguirComoVisitante(),
+                    ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
 
-class _TarjetaOpcionState extends State<_TarjetaOpcion> {
-  bool _hovered = false;
+// ── Interruptor de modo ───────────────────────────────────────────────────────
+/// Tarjeta con el interruptor "Registrarme como tienda". Usa el control
+/// estándar de Material (`Switch`) envuelto en `Semantics`, para que el lector
+/// de pantalla anuncie la etiqueta Y el estado en un solo anuncio.
+class _TarjetaModo extends StatelessWidget {
+  final bool esTienda;
+  final ValueChanged<bool> onCambio;
+
+  const _TarjetaModo({
+    required this.esTienda,
+    required this.onCambio,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: _hovered ? XoloyColors.sunbakedClay : XoloyColors.tarjetaClara,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: _hovered ? XoloyColors.canyonRust : XoloyColors.desertLichen,
-                width: 2,
+    return Container(
+      padding: const EdgeInsets.only(left: 18, right: 4, top: 2, bottom: 2),
+      decoration: BoxDecoration(
+        color: XoloyColors.tarjetaClara,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: XoloyColors.desertLichen, width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: XoloyColors.adobeRidge.withValues(alpha: 0.12),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          // La etiqueta se anuncia UNA sola vez, desde el `Semantics` del
+          // switch (que la entrega junto con el estado). Sin
+          // `ExcludeSemantics` el lector de pantalla la leería dos veces:
+          // una por el texto suelto y otra por el interruptor.
+          const Expanded(
+            child: ExcludeSemantics(
+              child: Text(
+                'Registrarme como tienda',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: XoloyColors.textoOscuro,
+                  height: 1.25,
+                ),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: XoloyColors.adobeRidge
-                      .withValues(alpha: _hovered ? 0.28 : 0.12),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: const BoxDecoration(
-                    color: XoloyColors.desertOasis,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(widget.icono, size: 34, color: XoloyColors.paintedMesa),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  widget.titulo,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: XoloyColors.textoOscuro,
-                    height: 1.15,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  widget.desc,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    color: XoloyColors.adobeRidge,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Text(
-                      widget.etiqueta,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        color: XoloyColors.canyonRust,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Icon(
-                      Icons.arrow_forward_rounded,
-                      color: XoloyColors.canyonRust,
-                      size: 22,
-                    ),
-                  ],
-                ),
-              ],
             ),
           ),
-        ),
+          Semantics(
+            label: 'Registrarme como tienda',
+            child: Switch(
+              value: esTienda,
+              onChanged: onCambio,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ── Seguir sin registro ────────────────────────────────────────────────────────
+// ── Seguir sin registro ───────────────────────────────────────────────────────
 class _SeguirComoVisitante extends StatelessWidget {
   const _SeguirComoVisitante();
 
@@ -232,7 +288,8 @@ class _SeguirComoVisitante extends StatelessWidget {
         SizedBox(
           width: double.infinity,
           child: OutlinedButton(
-            onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
+            onPressed: () =>
+                Navigator.popUntil(context, (route) => route.isFirst),
             style: OutlinedButton.styleFrom(
               foregroundColor: XoloyColors.paintedMesa,
               side: const BorderSide(color: XoloyColors.paintedMesa, width: 1.5),

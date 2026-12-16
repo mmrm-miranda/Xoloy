@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/xoloy_colors.dart';
+import '../../register/widgets/textos_registro.dart';
 
 class RegisterBusinessHeader extends StatelessWidget {
   const RegisterBusinessHeader({super.key});
@@ -52,7 +53,7 @@ class RegisterBusinessHeader extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           const Text(
-            'Registra tu negocio',
+            tituloRegistroNegocio,
             style: TextStyle(
               color: XoloyColors.desertBloom,
               fontSize: 26,
@@ -61,7 +62,7 @@ class RegisterBusinessHeader extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Fácil, rápido — menos de 2 minutos',
+            subtituloRegistroNegocio,
             style: TextStyle(color: XoloyColors.desertOasis, fontSize: 13),
           ),
         ],

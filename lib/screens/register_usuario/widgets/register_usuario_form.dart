@@ -45,21 +45,29 @@ class RegisterUsuarioForm extends ConsumerWidget {
         _etiqueta('Nombre o apodo'),
         TextField(
           controller: nombreController,
+          maxLength: 80,
           textCapitalization: TextCapitalization.words,
           keyboardType: TextInputType.name,
           style: const TextStyle(fontSize: 16, color: XoloyColors.textoOscuro),
-          decoration: const InputDecoration(hintText: 'Ej. Lupita, o tu nombre completo'),
+          decoration: const InputDecoration(
+            hintText: 'Ej. Lupita, o tu nombre completo',
+            // Sin contador visual: el límite es una red de seguridad para
+            // textos interminables, no una medida que haya que vigilar.
+            counterText: '',
+          ),
         ),
         const SizedBox(height: 22),
         _etiqueta('Teléfono o WhatsApp (opcional)'),
         TextField(
           controller: telefonoController,
+          maxLength: 20,
           keyboardType: TextInputType.phone,
           style: const TextStyle(fontSize: 16, color: XoloyColors.textoOscuro),
           decoration: const InputDecoration(
             hintText: 'Ej. 618 123 4567',
             helperText: 'Sirve para las cotizaciones. Acepta 10 dígitos, con o sin +52.',
             helperMaxLines: 2,
+            counterText: '',
           ),
         ),
         const SizedBox(height: 22),
