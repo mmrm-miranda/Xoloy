@@ -18,11 +18,7 @@ import 'support/xoloy_test_harness.dart';
 /// (≥1100px), estos tres viewports —todos por encima del corte— deben
 /// mostrar el sidebar a todo el alto en vez del footer horizontal.
 void main() {
-  const viewports = <Size>[
-    Size(1920, 1080),
-    Size(1440, 900),
-    Size(1366, 768),
-  ];
+  const viewports = <Size>[Size(1920, 1080), Size(1440, 900), Size(1366, 768)];
 
   for (final size in viewports) {
     final etiqueta = '${size.width.toInt()}x${size.height.toInt()}';
@@ -46,7 +42,8 @@ void main() {
         expect(
           errores,
           isEmpty,
-          reason: 'En $etiqueta la pantalla de Tienda reportó errores de '
+          reason:
+              'En $etiqueta la pantalla de Tienda reportó errores de '
               'desborde/constraints: ${errores.take(3).join(" | ")}',
         );
 
@@ -72,17 +69,16 @@ void main() {
             reason: 'La píldora "$etiquetaSeccion" debe verse en $etiqueta.',
           );
         }
+        // Almacén (sección inicial) ahora lee del negocio real elegido en
+        // empresaActivaProvider; sin ninguno elegido (este test monta la
+        // pantalla directo, sin pasar por el selector) muestra el aviso en
+        // vez de productos.
         expect(
-          find.text('Café de olla 1 kg'),
+          find.textContaining('Elige un negocio'),
           findsOneWidget,
-          reason: 'Almacén (sección inicial) debe listar sus productos en '
+          reason:
+              'Almacén debe avisar que falta elegir un negocio en '
               '$etiqueta.',
-        );
-        expect(
-          find.text(r'$55.00'),
-          findsOneWidget,
-          reason: 'La ganancia unitaria calculada del café de olla '
-              '(\$140.00 - \$85.00) debe verse en $etiqueta.',
         );
 
         // 4. Cambiar a cada sección pinta su contenido propio, sin
@@ -94,13 +90,15 @@ void main() {
           expect(
             errores,
             isEmpty,
-            reason: 'Cambiar a "$etiquetaSeccion" desbordó en $etiqueta: '
+            reason:
+                'Cambiar a "$etiquetaSeccion" desbordó en $etiqueta: '
                 '${errores.take(3).join(" | ")}',
           );
           expect(
             marcador,
             findsOneWidget,
-            reason: 'La sección "$etiquetaSeccion" debe pintar su contenido '
+            reason:
+                'La sección "$etiquetaSeccion" debe pintar su contenido '
                 'en $etiqueta.',
           );
         }
@@ -115,7 +113,8 @@ void main() {
         expect(
           find.byType(XoloySidebar),
           findsOneWidget,
-          reason: 'El sidebar vertical debe estar presente en $etiqueta '
+          reason:
+              'El sidebar vertical debe estar presente en $etiqueta '
               '(≥1100px ya no usa header/footer horizontales).',
         );
         final sidebar = tester.getRect(find.byType(XoloySidebar));
@@ -127,7 +126,8 @@ void main() {
         expect(
           sidebar.height,
           size.height,
-          reason: 'El sidebar debe ocupar todo el alto de la pantalla en '
+          reason:
+              'El sidebar debe ocupar todo el alto de la pantalla en '
               '$etiqueta (alto=${sidebar.height}, pantalla=${size.height}).',
         );
 
@@ -136,7 +136,8 @@ void main() {
         expect(
           scroll.maxScrollExtent,
           lessThan(1.0),
-          reason: 'En $etiqueta la pantalla de Tienda no debe requerir scroll; '
+          reason:
+              'En $etiqueta la pantalla de Tienda no debe requerir scroll; '
               'maxScrollExtent=${scroll.maxScrollExtent}.',
         );
       },

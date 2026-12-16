@@ -5,7 +5,7 @@ import { HttpError, notFound } from '../lib/errors.js';
 
 const router = Router();
 const id = z.string().uuid();
-const productInput = z.object({ categoriaId: z.string().uuid(), nombre: z.string().min(2).max(120), descripcion: z.string().max(1000).default(''), precioMxn: z.coerce.number().positive(), disponible: z.boolean().optional(), ordenVisual: z.coerce.number().int().min(0).optional() });
+const productInput = z.object({ categoriaId: z.string().uuid(), nombre: z.string().min(2).max(120), descripcion: z.string().max(1000).default(''), precioMxn: z.coerce.number().positive(), disponible: z.boolean().optional(), ordenVisual: z.coerce.number().int().min(0).optional(), stock: z.coerce.number().int().min(0).optional(), costoMxn: z.coerce.number().min(0).optional() });
 
 router.get('/empresas', async (req, res) => {
   const search = String(req.query.busqueda ?? '').trim();
@@ -60,14 +60,14 @@ router.patch('/empresas/:empresaId/categorias/reordenar', async (req, res) => {
 
 router.post('/empresas/:empresaId/productos', async (req, res) => {
   const empresaId = id.parse(req.params.empresaId); const body = productInput.parse(req.body);
-  const result = await query('INSERT INTO productos (empresa_id,categoria_id,nombre,descripcion,precio_mxn,disponible,orden_visual) VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7,0)) RETURNING *', [empresaId, body.categoriaId, body.nombre, body.descripcion, body.precioMxn, body.disponible ?? true, body.ordenVisual ?? null]);
+  const result = await query('INSERT INTO productos (empresa_id,categoria_id,nombre,descripcion,precio_mxn,disponible,orden_visual,stock,costo_mxn) VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7,0),COALESCE($8,0),$9) RETURNING *', [empresaId, body.categoriaId, body.nombre, body.descripcion, body.precioMxn, body.disponible ?? true, body.ordenVisual ?? null, body.stock ?? null, body.costoMxn ?? null]);
   res.status(201).json(result.rows[0]);
 });
 
 router.patch('/empresas/:empresaId/productos/:productoId', async (req, res) => {
   const empresaId = id.parse(req.params.empresaId); const productoId = id.parse(req.params.productoId);
   const body = productInput.partial().parse(req.body);
-  const columns: Record<string, string> = { categoriaId: 'categoria_id', nombre: 'nombre', descripcion: 'descripcion', precioMxn: 'precio_mxn', disponible: 'disponible', ordenVisual: 'orden_visual' };
+  const columns: Record<string, string> = { categoriaId: 'categoria_id', nombre: 'nombre', descripcion: 'descripcion', precioMxn: 'precio_mxn', disponible: 'disponible', ordenVisual: 'orden_visual', stock: 'stock', costoMxn: 'costo_mxn' };
   const fields = Object.entries(body).map(([key], index) => `${columns[key]} = $${index + 1}`);
   if (!fields.length) throw new HttpError(400, 'No hay cambios');
   const result = await query(`UPDATE productos SET ${fields.join(', ')} WHERE id=$${fields.length + 1} AND empresa_id=$${fields.length + 2} RETURNING *`, [...Object.values(body), productoId, empresaId]);

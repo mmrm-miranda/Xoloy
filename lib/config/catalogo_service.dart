@@ -102,6 +102,8 @@ class CatalogoService {
     required double precioMxn,
     String descripcion = '',
     bool disponible = true,
+    int? stock,
+    double? costoMxn,
   }) {
     return _post('/api/empresas/$empresaId/productos', {
       'categoriaId': categoriaId,
@@ -109,19 +111,26 @@ class CatalogoService {
       'precioMxn': precioMxn,
       'descripcion': descripcion,
       'disponible': disponible,
+      if (stock != null) 'stock': stock,
+      if (costoMxn != null) 'costoMxn': costoMxn,
     });
   }
 
-  /// Actualiza nombre/precio/disponibilidad de un producto ya existente.
+  /// Actualiza nombre/precio/disponibilidad/stock/costo de un producto ya
+  /// existente.
   Future<Map<String, dynamic>?> actualizarProducto({
     required String empresaId,
     required String productoId,
     String? nombre,
     double? precioMxn,
     bool? disponible,
+    int? stock,
+    double? costoMxn,
   }) {
     final cambios = <String, dynamic>{
       if (nombre != null) 'nombre': nombre,
+      if (stock != null) 'stock': stock,
+      if (costoMxn != null) 'costoMxn': costoMxn,
       if (precioMxn != null) 'precioMxn': precioMxn,
       if (disponible != null) 'disponible': disponible,
     };

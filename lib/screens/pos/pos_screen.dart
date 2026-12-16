@@ -425,6 +425,8 @@ class _FormularioProducto extends StatefulWidget {
 class _FormularioProductoState extends State<_FormularioProducto> {
   final _nombreCtrl = TextEditingController();
   final _precioCtrl = TextEditingController();
+  final _costoCtrl = TextEditingController();
+  final _stockCtrl = TextEditingController();
   final _categoriaNuevaCtrl = TextEditingController();
   String? _categoriaId;
   bool _nuevaCategoria = false;
@@ -442,6 +444,10 @@ class _FormularioProductoState extends State<_FormularioProducto> {
       _nombreCtrl.text = producto['nombre'] as String;
       _precioCtrl.text = (producto['precio_mxn'] as num).toString();
       _disponible = producto['disponible'] as bool? ?? true;
+      final costo = producto['costo_mxn'] as num?;
+      if (costo != null) _costoCtrl.text = costo.toString();
+      final stock = producto['stock'] as num?;
+      if (stock != null) _stockCtrl.text = stock.toString();
     } else if (widget.categorias.isNotEmpty) {
       _categoriaId = widget.categorias.first['id'] as String;
     } else {
@@ -453,6 +459,8 @@ class _FormularioProductoState extends State<_FormularioProducto> {
   void dispose() {
     _nombreCtrl.dispose();
     _precioCtrl.dispose();
+    _costoCtrl.dispose();
+    _stockCtrl.dispose();
     _categoriaNuevaCtrl.dispose();
     super.dispose();
   }
@@ -464,6 +472,15 @@ class _FormularioProductoState extends State<_FormularioProducto> {
     );
     if (nombre.length < 2 || precio == null || precio <= 0) {
       setState(() => _error = 'Revisa el nombre y el precio.');
+      return;
+    }
+    final costoTexto = _costoCtrl.text.trim().replaceAll(',', '.');
+    final costo = costoTexto.isEmpty ? null : double.tryParse(costoTexto);
+    final stockTexto = _stockCtrl.text.trim();
+    final stock = stockTexto.isEmpty ? null : int.tryParse(stockTexto);
+    if ((costoTexto.isNotEmpty && costo == null) ||
+        (stockTexto.isNotEmpty && stock == null)) {
+      setState(() => _error = 'Revisa el costo y el stock.');
       return;
     }
 
@@ -480,6 +497,8 @@ class _FormularioProductoState extends State<_FormularioProducto> {
         nombre: nombre,
         precioMxn: precio,
         disponible: _disponible,
+        costoMxn: costo,
+        stock: stock,
       );
       if (!mounted) return;
       if (resultado == null) {
@@ -531,6 +550,8 @@ class _FormularioProductoState extends State<_FormularioProducto> {
       categoriaId: categoriaId,
       nombre: nombre,
       precioMxn: precio,
+      costoMxn: costo,
+      stock: stock,
     );
     if (!mounted) return;
     if (resultado == null) {
@@ -582,6 +603,31 @@ class _FormularioProductoState extends State<_FormularioProducto> {
                 labelText: 'Precio (MXN)',
                 prefixText: r'$ ',
               ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _costoCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Costo (opcional)',
+                      prefixText: r'$ ',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _stockCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Stock'),
+                  ),
+                ),
+              ],
             ),
             if (!_esEdicion) ...[
               const SizedBox(height: 12),

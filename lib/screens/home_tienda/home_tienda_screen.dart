@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/xoloy_colors.dart';
 import '../../core/providers/accesibilidad_provider.dart';
+import '../../core/providers/empresa_activa_provider.dart';
 import '../../core/providers/modo_provider.dart';
 import '../../core/providers/perfil_provider.dart';
 import '../../core/router/app_router.dart';
@@ -711,39 +713,84 @@ class _ChipEstado extends StatelessWidget {
 //  1) ALMACÉN Y COSTOS
 // ════════════════════════════════════════════════════════════════════════════
 
-class _ProductoAlmacen {
-  final String nombre;
-  final int stock;
-  final double costo;
-  final double precio;
-  const _ProductoAlmacen(this.nombre, this.stock, this.costo, this.precio);
-
-  /// Ganancia por pieza: precio de venta menos costo unitario.
-  double get gananciaUnitaria => precio - costo;
-
-  /// Ganancia estimada de todo el stock actual.
-  double get gananciaTotal => gananciaUnitaria * stock;
-}
-
-const _productos = <_ProductoAlmacen>[
-  _ProductoAlmacen('Café de olla 1 kg', 24, 85.00, 140.00),
-  _ProductoAlmacen('Pan de muerto', 40, 18.00, 35.00),
-  _ProductoAlmacen('Velas artesanales', 60, 22.00, 45.00),
-  _ProductoAlmacen('Miel de abeja 500 ml', 30, 48.00, 85.00),
-  _ProductoAlmacen('Jabón artesanal de lavanda', 50, 15.00, 32.00),
-];
-
-class _SeccionAlmacen extends StatelessWidget {
+/// Almacén real del negocio elegido en [empresaActivaProvider]: lee
+/// `productos` de Supabase (incluye `stock`/`costo_mxn`, agregados aparte
+/// del catálogo público porque solo le sirven al dueño del negocio). Sin
+/// negocio elegido no intenta nada contra la red, solo avisa.
+class _SeccionAlmacen extends ConsumerStatefulWidget {
   final _Tramo tramo;
   const _SeccionAlmacen({required this.tramo});
 
   @override
+  ConsumerState<_SeccionAlmacen> createState() => _SeccionAlmacenState();
+}
+
+class _SeccionAlmacenState extends ConsumerState<_SeccionAlmacen> {
+  String? _empresaCargada;
+  List<Map<String, dynamic>> _productos = [];
+  bool _cargando = false;
+
+  Future<void> _cargar(String empresaId) async {
+    setState(() => _cargando = true);
+    try {
+      final filas = await Supabase.instance.client
+          .from('productos')
+          .select()
+          .eq('empresa_id', empresaId)
+          .order('orden_visual');
+      if (!mounted) return;
+      setState(() {
+        _productos = List<Map<String, dynamic>>.from(filas);
+        _empresaCargada = empresaId;
+        _cargando = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _cargando = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final empresa = ref.watch(empresaActivaProvider);
+
+    if (empresa == null) {
+      return const Center(
+        child: Text(
+          'Elige un negocio desde "Cambiar a Modo Tienda" para ver su '
+          'almacén.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: XoloyColors.grisXolo),
+        ),
+      );
+    }
+
+    if (_empresaCargada != empresa.id && !_cargando) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _cargar(empresa.id));
+    }
+
+    if (_cargando) {
+      return const Center(
+        child: CircularProgressIndicator(color: XoloyColors.canyonRust),
+      );
+    }
+
+    if (_productos.isEmpty) {
+      return const Center(
+        child: Text(
+          'Este negocio todavía no tiene productos cargados. Agrégalos '
+          'desde "Vender" (POS).',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: XoloyColors.grisXolo),
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _filaAlmacen(
-          tramo: tramo,
+          tramo: widget.tramo,
           esEncabezado: true,
           producto: 'Producto',
           stock: 'Stock',
@@ -753,20 +800,29 @@ class _SeccionAlmacen extends StatelessWidget {
           gananciaT: 'Ganancia total',
         ),
         for (final p in _productos)
-          Expanded(
-            child: _filaAlmacen(
-              tramo: tramo,
-              producto: p.nombre,
-              stock: '${p.stock}',
-              costo: formatearPesos(p.costo),
-              precio: formatearPesos(p.precio),
-              gananciaU: formatearPesos(p.gananciaUnitaria),
-              gananciaT: formatearPesos(p.gananciaTotal),
-            ),
-          ),
+          Expanded(child: _filaAlmacenDesdeSupabase(widget.tramo, p)),
       ],
     );
   }
+}
+
+/// Arma la fila de [_filaAlmacen] desde una fila real de `productos`. Sin
+/// costo cargado todavía no se puede calcular ganancia, así que se muestra
+/// "—" en vez de inventar un número.
+Widget _filaAlmacenDesdeSupabase(_Tramo tramo, Map<String, dynamic> p) {
+  final precio = (p['precio_mxn'] as num).toDouble();
+  final stock = (p['stock'] as num?)?.toInt() ?? 0;
+  final costo = (p['costo_mxn'] as num?)?.toDouble();
+
+  return _filaAlmacen(
+    tramo: tramo,
+    producto: p['nombre'] as String,
+    stock: '$stock',
+    costo: costo != null ? formatearPesos(costo) : '—',
+    precio: formatearPesos(precio),
+    gananciaU: costo != null ? formatearPesos(precio - costo) : '—',
+    gananciaT: costo != null ? formatearPesos((precio - costo) * stock) : '—',
+  );
 }
 
 Widget _filaAlmacen({
