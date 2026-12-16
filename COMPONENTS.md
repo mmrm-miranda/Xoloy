@@ -9,7 +9,7 @@
 ## RegisterHeader — [tipo: componente]
 - Ruta: `lib/screens/register/widgets/register_header.dart`
 - Qué hace: encabezado del flujo de registro: barra Painted Mesa con el logo y la marca XOLOY, título, subtítulo y (opcional) botón de atrás. Respetado por la escala de letra grande.
-- Cuándo usarlo: en cualquier pantalla nueva dentro del flujo de registro (lo usan `register_screen.dart` y `register_usuario_screen.dart`).
+- Cuándo usarlo: en cualquier pantalla nueva dentro del flujo de registro (lo usan `register_screen.dart` y `register_usuario_screen.dart`), y como encabezado del login, que reutiliza el mismo componente (`login_header.dart`).
 - Cuándo NO usarlo: fuera del flujo de registro; para eso está `XoloyHeader` o el header propio de cada pantalla.
 
 ## validarTelefono — [tipo: util]
@@ -57,7 +57,7 @@
 ## PanelIlustracion — [tipo: componente]
 - Ruta: `lib/screens/register/widgets/panel_ilustracion.dart`
 - Qué hace: panel de ilustración del registro en panel dividido. En pantalla ancha es el gran panel blanco izquierdo recortado con un borde derecho ondulado (curva orgánica, no recta) que muestra la ilustración del modo sobre una mancha de fondo suave, con título y descripción; en pantalla angosta (`compacto: true`) se apila arriba como banda compacta con esquinas inferiores redondeadas. La ilustración cambia con fundido corto al alternar el asset.
-- Cuándo usarlo: en el lado izquierdo de la pantalla de registro dividida (`register_screen.dart`), cambiando `asset` según el modo (alebrije del usuario o kawaii de la tienda).
+- Cuándo usarlo: en el lado izquierdo de la pantalla de registro dividida (`register_screen.dart`), cambiando `asset` según el modo (alebrije del usuario o kawaii de la tienda), y en el login, con el asset fijo `assets/principal_u.png` y sin switch (`login_screen.dart`).
 - Cuándo NO usarlo: con alto sin acotado en su versión de panel completo (mide el alto disponible; en ese caso usa `compacto: true`), ni como contenido scrollable de una pantalla completa sin el marco dividido.
 
 ## RegistroUsuarioContenido — [tipo: componente]
