@@ -15,7 +15,14 @@ import 'widgets/textos_registro.dart';
 /// El interruptor "Registrarme como tienda" cambia DOS cosas a la vez en la
 /// misma pantalla, sin navegar: la ilustración del panel y el formulario.
 class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key});
+  /// true = abre ya en modo tienda (switch encendido, formulario de negocio);
+  /// false (por defecto) = abre en modo usuario, como siempre.
+  ///
+  /// Quien decide el valor inicial es quien navega: PerfilScreen lo pasa con
+  /// el modo que el usuario trae puesto; desde Login no se pasa nada.
+  final bool esTienda;
+
+  const RegisterScreen({super.key, this.esTienda = false});
 
   @override
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
@@ -23,7 +30,15 @@ class RegisterScreen extends ConsumerStatefulWidget {
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   /// true = modo tienda: ilustración kawaii y formulario de negocio.
+  ///
+  /// Arranca con el modo que pidió quien navegó ([RegisterScreen.esTienda]).
   bool _esTienda = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _esTienda = widget.esTienda;
+  }
 
   /// Llaves de los dos formularios. Con ellas se le pregunta al formulario
   /// montado si quedó algo escrito, justo antes de descartarlo al cambiar
