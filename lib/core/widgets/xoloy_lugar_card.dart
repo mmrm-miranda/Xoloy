@@ -428,8 +428,12 @@ class _XoloyLugarCardState extends State<XoloyLugarCard>
                           child: SlideTransition(
                             position: _entradaPanel,
                             child: DecoratedBox(
+                              // desertLichen, no tarjetaClara: el blanco puro
+                              // no combinaba con el degradado de la tarjeta
+                              // (desertLichen → tarjetaClara) y se veía como
+                              // un bloque ajeno al abrir el panel.
                               decoration: const BoxDecoration(
-                                color: XoloyColors.tarjetaClara,
+                                color: XoloyColors.desertLichen,
                               ),
                               child: _Detalle(puntos: widget.puntos),
                             ),
