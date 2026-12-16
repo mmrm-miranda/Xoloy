@@ -76,7 +76,7 @@ class _ChatScreenState extends State<ChatScreen> {
               radius: 16,
               backgroundColor: color,
               child: const Icon(
-                Icons.smart_toy,
+                Icons.pets_rounded,
                 color: XoloyColors.desertBloom,
                 size: 18,
               ),
@@ -86,11 +86,11 @@ class _ChatScreenState extends State<ChatScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'DEREDITO',
+                  'Xolito',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                 ),
                 Text(
-                  'Powered by Gemini',
+                  'Tu asistente de Xoloy',
                   style: TextStyle(fontSize: 11, color: XoloyColors.grisXolo),
                 ),
               ],
