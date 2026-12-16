@@ -1,5 +1,7 @@
 # corbro (Flutter Web)
 
+### 🎥 [Ver video de demostración](https://youtu.be/Mobdi7geX4A)
+
 Base web en Flutter derivada de `negocios_locales`, limpiada y adaptada para ejecutarse en navegador (sin carpetas ni plugins exclusivos de móvil/escritorio).
 
 ## Negocios de ejemplo (demo)
