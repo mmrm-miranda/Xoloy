@@ -1,0 +1,141 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+import 'env.dart';
+
+/// Resultado de generar un QR CoDi real contra el backend (que a su vez
+/// llama a `api.pey.mx`). A diferencia del asistente, esto mueve dinero de
+/// verdad si alguien lo escanea y paga.
+class ResultadoQr {
+  const ResultadoQr({
+    required this.pedidoId,
+    required this.codiQrId,
+    required this.qr,
+    required this.montoMxn,
+    required this.concepto,
+    this.numRef,
+    this.expiresAt,
+  });
+
+  final String pedidoId;
+  final String codiQrId;
+
+  /// Forma del payload del QR tal como lo devuelve Pey. No se tiene
+  /// certeza documentada de su forma exacta (string base64, URL de imagen
+  /// o texto del QR) sin haberlo probado contra la API real, así que quien
+  /// lo pinta ([_QrPedido]) lo maneja de forma defensiva por tipo.
+  final Object? qr;
+
+  final double montoMxn;
+  final String concepto;
+  final String? numRef;
+  final String? expiresAt;
+
+  factory ResultadoQr.fromJson(Map<String, dynamic> json) => ResultadoQr(
+    pedidoId: json['pedidoId'] as String,
+    codiQrId: json['codiQrId'] as String,
+    qr: json['qr'],
+    montoMxn: (json['montoMxn'] as num).toDouble(),
+    concepto: json['concepto'] as String? ?? '',
+    numRef: json['numRef'] as String?,
+    expiresAt: json['expiresAt'] as String?,
+  );
+}
+
+/// Estado actual de un pedido, para hacer polling hasta que Pey confirme el
+/// pago (vía su webhook al backend).
+class EstadoPedido {
+  const EstadoPedido({required this.estado, required this.totalMxn});
+
+  /// 'pendiente_pago' | 'pagado' | 'cancelado' | 'entregado'.
+  final String estado;
+  final double totalMxn;
+
+  bool get pagado => estado == 'pagado';
+
+  factory EstadoPedido.fromJson(Map<String, dynamic> json) => EstadoPedido(
+    estado: json['estado'] as String,
+    totalMxn: (json['total_mxn'] as num).toDouble(),
+  );
+}
+
+/// Cliente del cobro real (CoDi vía Pey) en el backend. Nunca lanza: regresa
+/// null en cualquier falla y deja el detalle solo en el log, igual que
+/// [AsistenteService].
+class PagosService {
+  PagosService._();
+  static final PagosService instance = PagosService._();
+  factory PagosService() => instance;
+
+  static const Duration _timeout = Duration(seconds: 20);
+
+  String get _baseUrl {
+    final base = Env.asistenteApiBaseUrl.trim();
+    return base.endsWith('/') ? base.substring(0, base.length - 1) : base;
+  }
+
+  bool get estaConfigurado => _baseUrl.isNotEmpty;
+
+  /// Genera un QR CoDi real para [empresaId] con [items] (cada uno
+  /// `{productoId, cantidad}`; el backend vuelve a cotizar contra su propio
+  /// catálogo, nunca confía en un precio que mande el cliente).
+  Future<ResultadoQr?> generarQr({
+    required String empresaId,
+    required List<Map<String, dynamic>> items,
+    String? concepto,
+  }) async {
+    if (!estaConfigurado) return null;
+    final client = http.Client();
+    try {
+      final response = await client
+          .post(
+            Uri.parse('$_baseUrl/api/pagos/qr'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'empresaId': empresaId,
+              'items': items,
+              if (concepto != null) 'concepto': concepto,
+              'origen': 'web',
+            }),
+          )
+          .timeout(_timeout);
+      if (response.statusCode != 201) {
+        debugPrint(
+          'PAGOS_ERROR generarQr status=${response.statusCode} body=${response.body}',
+        );
+        return null;
+      }
+      final cuerpo = jsonDecode(utf8.decode(response.bodyBytes));
+      if (cuerpo is! Map<String, dynamic>) return null;
+      return ResultadoQr.fromJson(cuerpo);
+    } catch (error) {
+      debugPrint('PAGOS_ERROR generarQr: $error');
+      return null;
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Consulta el estado actual del pedido (para hacer polling).
+  Future<EstadoPedido?> consultarEstado(String pedidoId) async {
+    if (!estaConfigurado) return null;
+    final client = http.Client();
+    try {
+      final response = await client
+          .get(Uri.parse('$_baseUrl/api/pedidos/$pedidoId/estado'))
+          .timeout(_timeout);
+      if (response.statusCode != 200) return null;
+      final cuerpo = jsonDecode(utf8.decode(response.bodyBytes));
+      if (cuerpo is! Map<String, dynamic>) return null;
+      return EstadoPedido.fromJson(cuerpo);
+    } catch (error) {
+      debugPrint('PAGOS_ERROR consultarEstado: $error');
+      return null;
+    } finally {
+      client.close();
+    }
+  }
+}

@@ -33,9 +33,9 @@ class MensajeAsistente {
 
   /// Turno en el formato que espera el backend.
   Map<String, String> aJson() => {
-        'rol': deUsuario ? 'usuario' : 'asistente',
-        'texto': texto,
-      };
+    'rol': deUsuario ? 'usuario' : 'asistente',
+    'texto': texto,
+  };
 }
 
 /// Datos del negocio que el asistente logró recopilar, si los hubo.
@@ -81,6 +81,55 @@ class ResultadoAsistente {
   final bool limiteAlcanzado;
 }
 
+/// Un producto del carrito, sugerido por el asistente o ya confirmado.
+class ItemPedido {
+  /// Crea un ítem del pedido.
+  const ItemPedido({
+    required this.productoId,
+    required this.nombre,
+    required this.cantidad,
+    required this.precioUnitario,
+    required this.subtotal,
+  });
+
+  final String productoId;
+  final String nombre;
+  final int cantidad;
+  final double precioUnitario;
+  final double subtotal;
+
+  factory ItemPedido.fromJson(Map<String, dynamic> json) => ItemPedido(
+    productoId: json['productoId'] as String,
+    nombre: json['nombre'] as String,
+    cantidad: (json['cantidad'] as num).toInt(),
+    precioUnitario: (json['precioUnitario'] as num).toDouble(),
+    subtotal: (json['subtotal'] as num).toDouble(),
+  );
+
+  /// Forma mínima que espera el backend al reenviar el carrito actual.
+  Map<String, dynamic> aCarritoJson() => {
+    'productoId': productoId,
+    'cantidad': cantidad,
+  };
+}
+
+/// Resultado de un turno del chat de pedido de un negocio específico.
+class ResultadoPedido {
+  const ResultadoPedido({
+    required this.respuesta,
+    required this.itemsSugeridos,
+    required this.totalEstimado,
+  });
+
+  /// Texto que se muestra en la burbuja del chat.
+  final String respuesta;
+
+  /// Carrito actualizado tras este turno (reemplaza al anterior, no se suma).
+  final List<ItemPedido> itemsSugeridos;
+
+  final double totalEstimado;
+}
+
 /// Cliente del asistente de Xoloy.
 ///
 /// Ya no habla con Gemini directamente: llama al proxy de nuestro backend, que
@@ -88,8 +137,8 @@ class ResultadoAsistente {
 /// no hay init ni warm-up.
 class AsistenteService {
   AsistenteService._({String? baseUrl, http.Client Function()? crearCliente})
-      : _baseUrlInyectada = baseUrl,
-        _crearCliente = crearCliente;
+    : _baseUrlInyectada = baseUrl,
+      _crearCliente = crearCliente;
 
   /// Instancia única del servicio.
   static final AsistenteService instance = AsistenteService._();
@@ -102,8 +151,7 @@ class AsistenteService {
   factory AsistenteService.paraPruebas({
     required String baseUrl,
     required http.Client Function() crearCliente,
-  }) =>
-      AsistenteService._(baseUrl: baseUrl, crearCliente: crearCliente);
+  }) => AsistenteService._(baseUrl: baseUrl, crearCliente: crearCliente);
 
   /// URL base inyectada en pruebas; null en producción (se usa [Env]).
   final String? _baseUrlInyectada;
@@ -187,6 +235,72 @@ class AsistenteService {
       // detalle a la persona, pero sí queda en el log para poder depurarlo.
       _registrarFallo('desconocido', error);
       return const ResultadoAsistente(respuesta: mensajeErrorRed);
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Un turno del chat de pedido de un negocio específico: el backend busca
+  /// en SU catálogo lo que menciona [mensaje] y regresa el carrito
+  /// actualizado (no acumulado: [carritoActual] se manda para que el
+  /// backend pueda ajustarlo, pero la respuesta ya trae el carrito completo
+  /// que reemplaza al anterior).
+  ///
+  /// null si el asistente no está configurado o la llamada falla; quien
+  /// llama decide qué mostrar (a diferencia de [responder], que siempre
+  /// mandan solo en un endpoint específico por negocio).
+  Future<ResultadoPedido?> pedirEnNegocio({
+    required String empresaId,
+    required String mensaje,
+    required List<ItemPedido> carritoActual,
+  }) async {
+    if (!estaConfigurado) return null;
+
+    final client = _crearCliente?.call() ?? http.Client();
+    try {
+      final response = await client
+          .post(
+            Uri.parse('$_baseUrl/api/empresas/$empresaId/asistente'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'mensaje': mensaje,
+              'carrito': carritoActual
+                  .map((item) => item.aCarritoJson())
+                  .toList(),
+            }),
+          )
+          .timeout(_timeout);
+
+      if (response.statusCode != 200) {
+        _registrarFallo('pedido-status-${response.statusCode}');
+        return null;
+      }
+
+      final cuerpo = jsonDecode(utf8.decode(response.bodyBytes));
+      if (cuerpo is! Map<String, dynamic>) {
+        _registrarFallo('pedido-json-invalido');
+        return null;
+      }
+
+      final respuesta = cuerpo['respuesta'];
+      final itemsCrudos = cuerpo['itemsSugeridos'];
+      final total = cuerpo['totalEstimado'];
+      if (respuesta is! String || itemsCrudos is! List || total is! num) {
+        _registrarFallo('pedido-forma-inesperada');
+        return null;
+      }
+
+      return ResultadoPedido(
+        respuesta: respuesta,
+        itemsSugeridos: itemsCrudos
+            .whereType<Map<String, dynamic>>()
+            .map(ItemPedido.fromJson)
+            .toList(),
+        totalEstimado: total.toDouble(),
+      );
+    } catch (error) {
+      _registrarFallo('pedido-desconocido', error);
+      return null;
     } finally {
       client.close();
     }
