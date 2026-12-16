@@ -3,8 +3,9 @@ import '../theme/xoloy_colors.dart';
 
 /// Pie de página al final del scroll de las pantallas de inicio.
 /// Marca Xoloy, beneficio CoDi/Pey, y accesos para cambiar de modo y
-/// abrir el mapa. Va siempre al final del contenido (nunca flotando);
-/// la flecha superior señala la caja.
+/// (según el modo) abrir el mapa o ver "Cerca de ti" como cliente. Va
+/// siempre al final del contenido (nunca flotando); la flecha superior
+/// señala la caja.
 class XoloyFooter extends StatelessWidget {
   /// true si la pantalla actual está en modo Tienda/POS.
   final bool esTienda;
@@ -23,14 +24,19 @@ class XoloyFooter extends StatelessWidget {
   /// Cada pantalla define aquí su propia navegación.
   final VoidCallback onCambiarModo;
 
-  /// Abre el mapa de negocios.
-  final VoidCallback onMapa;
+  /// Abre el mapa de negocios. Solo aplica en Modo Usuario; en Modo Tienda
+  /// no hace falta y el botón no se pinta.
+  final VoidCallback? onMapa;
+
+  /// Abre "Cerca de ti" tal como lo ve un cliente. Solo en Modo Tienda.
+  final VoidCallback? onVerComoCliente;
 
   const XoloyFooter({
     super.key,
     required this.esTienda,
     required this.onCambiarModo,
-    required this.onMapa,
+    this.onMapa,
+    this.onVerComoCliente,
     this.esAncho,
     this.ancho,
   });
@@ -192,12 +198,20 @@ class XoloyFooter extends StatelessWidget {
           label: Text(esTienda ? 'Cambiar a Usuario' : 'Cambiar a Tienda'),
           style: estilo,
         ),
-        OutlinedButton.icon(
-          onPressed: onMapa,
-          icon: const Icon(Icons.map_outlined, size: 20),
-          label: const Text('Mapa'),
-          style: estilo,
-        ),
+        if (onMapa != null)
+          OutlinedButton.icon(
+            onPressed: onMapa,
+            icon: const Icon(Icons.map_outlined, size: 20),
+            label: const Text('Mapa'),
+            style: estilo,
+          ),
+        if (onVerComoCliente != null)
+          OutlinedButton.icon(
+            onPressed: onVerComoCliente,
+            icon: const Icon(Icons.visibility_outlined, size: 20),
+            label: const Text('Ver como cliente'),
+            style: estilo,
+          ),
       ],
     );
   }

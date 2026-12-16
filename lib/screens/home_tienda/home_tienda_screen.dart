@@ -10,6 +10,7 @@ import '../../core/widgets/pago_confirmado.dart';
 import '../../core/widgets/xoloy_footer.dart';
 import '../../core/widgets/xoloy_header.dart';
 import '../../core/widgets/xoloy_sidebar.dart';
+import '../recommendations/recommendations_screen.dart';
 
 /// Inicio en Modo Tienda: resumen del día y secciones operativas (Almacén,
 /// Entregas, Adelantos, Agenda, Ventas), elegidas con un selector de
@@ -46,12 +47,35 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
   void _irAPerfil(BuildContext context) =>
       Navigator.pushNamed(context, AppRoutes.perfil);
 
-  void _irAMapa(BuildContext context) =>
-      Navigator.pushNamed(context, AppRoutes.mapa);
+  /// Abre "Cerca de ti" tal como lo ve un cliente: le sirve al negocio para
+  /// revisar cómo se ve su catálogo desde la perspectiva de Usuario. No es
+  /// el mapa de negocios (ese no aplica en Modo Tienda, ver [XoloySidebar]).
+  void _verComoCliente(BuildContext context) => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const RecommendationsScreen()),
+      );
 
   void _cambiarAModoUsuario(BuildContext context) {
     ref.read(modoTiendaProvider.notifier).setUsuario();
     Navigator.pushReplacementNamed(context, AppRoutes.homeUsuario);
+  }
+
+  /// Las 5 secciones operativas como ítems de sidebar (mismo ícono/etiqueta
+  /// que las píldoras, filtradas igual por [tieneReservas]).
+  List<SeccionSidebarItem> _secciones({
+    required _SeccionTienda activa,
+    required bool tieneReservas,
+  }) {
+    return [
+      for (final seccion in _SeccionTienda.values)
+        if (tieneReservas || !seccion.esDeReservas)
+          SeccionSidebarItem(
+            icon: seccion.icono,
+            label: seccion.etiqueta,
+            activo: seccion == activa,
+            onTap: () => setState(() => _seccionActiva = seccion),
+          ),
+    ];
   }
 
   @override
@@ -89,14 +113,19 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
                   XoloySidebar(
                     esTienda: true,
                     onPerfilTap: () => _irAPerfil(context),
-                    onMapa: () => _irAMapa(context),
                     onCambiarModo: () => _cambiarAModoUsuario(context),
+                    onVerComoCliente: () => _verComoCliente(context),
+                    secciones: _secciones(
+                      activa: seccionMostrada,
+                      tieneReservas: tieneReservas,
+                    ),
                   ),
                   Expanded(
                     child: _cuerpoConScroll(
                       seccionMostrada: seccionMostrada,
                       tieneReservas: tieneReservas,
                       incluirFooter: false,
+                      mostrarPildoras: false,
                     ),
                   ),
                 ],
@@ -115,6 +144,7 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
                     seccionMostrada: seccionMostrada,
                     tieneReservas: tieneReservas,
                     incluirFooter: true,
+                    mostrarPildoras: true,
                   ),
                 ),
               ],
@@ -155,11 +185,13 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
   /// Cuerpo scrollable (resumen del día + secciones operativas), con el
   /// footer al final del scroll cuando la pantalla usa header horizontal
   /// ([incluirFooter]); con [XoloySidebar] el footer no aplica, sus accesos
-  /// ya viven en el sidebar.
+  /// ya viven en el sidebar. El selector de píldoras ([mostrarPildoras]) se
+  /// oculta en ese mismo caso: las secciones ya se eligen desde el sidebar.
   Widget _cuerpoConScroll({
     required _SeccionTienda seccionMostrada,
     required bool tieneReservas,
     required bool incluirFooter,
+    required bool mostrarPildoras,
   }) {
     return LayoutBuilder(
       builder: (context, limits) {
@@ -183,6 +215,7 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
                       tramo: tramo,
                       seccionActiva: seccionMostrada,
                       tieneReservas: tieneReservas,
+                      mostrarPildoras: mostrarPildoras,
                       onCambiarSeccion: (seccion) =>
                           setState(() => _seccionActiva = seccion),
                     ),
@@ -196,7 +229,7 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
                       ancho: ancho,
                       esTienda: true,
                       onCambiarModo: () => _cambiarAModoUsuario(context),
-                      onMapa: () => _irAMapa(context),
+                      onVerComoCliente: () => _verComoCliente(context),
                     ),
                 ],
               ),
@@ -323,11 +356,13 @@ class _Cuerpo extends StatelessWidget {
   final _Tramo tramo;
   final _SeccionTienda seccionActiva;
   final bool tieneReservas;
+  final bool mostrarPildoras;
   final ValueChanged<_SeccionTienda> onCambiarSeccion;
   const _Cuerpo({
     required this.tramo,
     required this.seccionActiva,
     required this.tieneReservas,
+    required this.mostrarPildoras,
     required this.onCambiarSeccion,
   });
 
@@ -352,6 +387,7 @@ class _Cuerpo extends StatelessWidget {
                 onCambiar: onCambiarSeccion,
                 tramo: tramo,
                 tieneReservas: tieneReservas,
+                mostrarPildoras: mostrarPildoras,
               ),
             ],
           ),
@@ -512,16 +548,22 @@ extension on _SeccionTienda {
 /// con una altura acotada por [_Tramo.alturaContenido]: así nunca hace falta
 /// un `ListView` dentro del `SliverFillRemaining(hasScrollBody: false)` de la
 /// pantalla, que lanza error de dimensiones intrínsecas.
+///
+/// Las píldoras solo se pintan si [mostrarPildoras]: con el sidebar activo
+/// la sección ya se elige desde ahí (ver [SeccionSidebarItem] en
+/// [XoloySidebar]) y repetir el selector aquí sería redundante.
 class _SeccionesTienda extends StatelessWidget {
   final _SeccionTienda activa;
   final ValueChanged<_SeccionTienda> onCambiar;
   final _Tramo tramo;
   final bool tieneReservas;
+  final bool mostrarPildoras;
   const _SeccionesTienda({
     required this.activa,
     required this.onCambiar,
     required this.tramo,
     required this.tieneReservas,
+    required this.mostrarPildoras,
   });
 
   @override
@@ -530,21 +572,23 @@ class _SeccionesTienda extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final seccion in _SeccionTienda.values)
-              if (tieneReservas || !seccion.esDeReservas)
-                _PildoraSeccion(
-                  seccion: seccion,
-                  activa: seccion == activa,
-                  tramo: tramo,
-                  onTap: () => onCambiar(seccion),
-                ),
-          ],
-        ),
-        SizedBox(height: tramo.gap / 2),
+        if (mostrarPildoras) ...[
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final seccion in _SeccionTienda.values)
+                if (tieneReservas || !seccion.esDeReservas)
+                  _PildoraSeccion(
+                    seccion: seccion,
+                    activa: seccion == activa,
+                    tramo: tramo,
+                    onTap: () => onCambiar(seccion),
+                  ),
+            ],
+          ),
+          SizedBox(height: tramo.gap / 2),
+        ],
         SizedBox(
           height: tramo.alturaContenido,
           child: _ContenidoSeccion(seccion: activa, tramo: tramo),

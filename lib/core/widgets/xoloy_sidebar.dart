@@ -15,15 +15,32 @@ import 'xoloy_avatar.dart';
 class XoloySidebar extends ConsumerWidget {
   final bool esTienda;
   final VoidCallback onPerfilTap;
-  final VoidCallback onMapa;
+
+  /// Abre el mapa de negocios. Solo aplica en Modo Usuario: en Modo Tienda
+  /// no hace falta (el negocio no necesita ubicar otros negocios) y el
+  /// ítem no se pinta.
+  final VoidCallback? onMapa;
+
   final VoidCallback onCambiarModo;
+
+  /// Abre "Cerca de ti" tal como lo ve un cliente. Solo en Modo Tienda: le
+  /// sirve al negocio para revisar cómo se ve desde la perspectiva de
+  /// usuario. Si es null, el ítem no se pinta.
+  final VoidCallback? onVerComoCliente;
+
+  /// Secciones propias de la pantalla (hoy solo Modo Tienda: Almacén,
+  /// Entregas, Adelantos, Agenda, Ventas), pintadas entre "Cambiar modo" y
+  /// el resto. Vacía en Modo Usuario.
+  final List<SeccionSidebarItem> secciones;
 
   const XoloySidebar({
     super.key,
     required this.esTienda,
     required this.onPerfilTap,
-    required this.onMapa,
     required this.onCambiarModo,
+    this.onMapa,
+    this.onVerComoCliente,
+    this.secciones = const [],
   });
 
   /// Ancho fijo de la columna, igual en todas las pantallas que la usan.
@@ -88,12 +105,41 @@ class XoloySidebar extends ConsumerWidget {
                 label: esTienda ? 'Cambiar a Usuario' : 'Cambiar a Tienda',
                 onTap: onCambiarModo,
               ),
-              const SizedBox(height: 4),
-              _ItemSidebar(
-                icon: Icons.map_outlined,
-                label: 'Mapa',
-                onTap: onMapa,
-              ),
+              if (onMapa != null) ...[
+                const SizedBox(height: 4),
+                _ItemSidebar(
+                  icon: Icons.map_outlined,
+                  label: 'Mapa',
+                  onTap: onMapa!,
+                ),
+              ],
+              if (onVerComoCliente != null) ...[
+                const SizedBox(height: 4),
+                _ItemSidebar(
+                  icon: Icons.visibility_outlined,
+                  label: 'Ver como cliente',
+                  tooltip: 'Cerca de ti, tal como lo ve un cliente',
+                  onTap: onVerComoCliente!,
+                ),
+              ],
+
+              if (secciones.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Container(
+                  height: 1,
+                  color: XoloyColors.desertBloom.withValues(alpha: 0.18),
+                ),
+                const SizedBox(height: 12),
+                for (final seccion in secciones) ...[
+                  _ItemSidebar(
+                    icon: seccion.icon,
+                    label: seccion.label,
+                    activo: seccion.activo,
+                    onTap: seccion.onTap,
+                  ),
+                  const SizedBox(height: 4),
+                ],
+              ],
 
               const Spacer(),
 
@@ -128,6 +174,23 @@ class XoloySidebar extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Una sección propia de la pantalla (p. ej. Almacén, Ventas) pintada como
+/// ítem más del [XoloySidebar], con el mismo estilo que el resto de la
+/// navegación.
+class SeccionSidebarItem {
+  final IconData icon;
+  final String label;
+  final bool activo;
+  final VoidCallback onTap;
+
+  const SeccionSidebarItem({
+    required this.icon,
+    required this.label,
+    required this.activo,
+    required this.onTap,
+  });
 }
 
 /// Fila de navegación del sidebar: ícono + etiqueta, con InkWell redondeado.

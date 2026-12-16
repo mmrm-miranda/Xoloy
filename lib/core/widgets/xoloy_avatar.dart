@@ -8,8 +8,12 @@ import '../theme/xoloy_colors.dart';
 /// [XoloySidebar]: foto real si hay sesión iniciada ([authProvider]),
 /// círculo vacío (solo contorno) si todavía no te registras.
 ///
-/// La foto respeta el modo ([modoTiendaProvider]): vendedor en Modo Tienda,
-/// usuario en Modo Usuario.
+/// En Modo Tienda ([modoTiendaProvider]) se asume siempre registrado: para
+/// estar operando como negocio, a fuerza ya te registraste, aunque
+/// [authProvider] (la sesión genérica) todavía no lo sepa.
+///
+/// La foto respeta el modo: vendedor en Modo Tienda, usuario en Modo
+/// Usuario.
 class XoloyAvatar extends ConsumerWidget {
   final VoidCallback onTap;
   final double tamano;
@@ -18,8 +22,8 @@ class XoloyAvatar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final registrado = ref.watch(authProvider);
     final esTienda = ref.watch(modoTiendaProvider);
+    final registrado = ref.watch(authProvider) || esTienda;
 
     return Tooltip(
       message: registrado ? 'Mi perfil' : 'Regístrate o inicia sesión',
