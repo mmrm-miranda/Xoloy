@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:xoloy/core/theme/xoloy_colors.dart';
 import '../chat_screen.dart';
+import '../negocio/negocio_screen.dart';
 
 class RecommendationsScreen extends StatefulWidget {
   const RecommendationsScreen({super.key});
@@ -20,14 +21,42 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
   List<Map<String, dynamic>> _nearbyBusinesses = [];
   bool _loading = true;
   bool _myLocationEnabled = false;
-  int _selectedFilterIndex = 0;
 
-  final List<String> _filters = ['Todos', 'Antojitos', 'Artesanías', 'Mezcal', 'Servicios'];
+  /// "Todos" + las categorías reales de los negocios cargados (no una lista
+  /// fija inventada): así el filtro siempre coincide con lo que hay en
+  /// Supabase, aunque se agreguen negocios de categorías nuevas.
+  List<String> _filtros = const ['Todos'];
+  String _filtroActivo = 'Todos';
+
+  /// Texto del buscador; filtra por nombre y descripción, sin importar
+  /// acentos/mayúsculas (mismo criterio que el buscador de Home Usuario).
+  String _consulta = '';
+  final TextEditingController _buscadorController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _initData();
+  }
+
+  @override
+  void dispose() {
+    _buscadorController.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> get _negociosFiltrados {
+    final consulta = _sinTildes(_consulta.trim());
+    return _nearbyBusinesses.where((negocio) {
+      final categoria = negocio['category_id'] as String? ?? '';
+      if (_filtroActivo != 'Todos' && categoria != _filtroActivo) {
+        return false;
+      }
+      if (consulta.isEmpty) return true;
+      final nombre = negocio['name'] as String? ?? '';
+      final descripcion = negocio['description'] as String? ?? '';
+      return _sinTildes('$nombre $descripcion').contains(consulta);
+    }).toList();
   }
 
   Future<void> _initData() async {
@@ -85,41 +114,63 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
     try {
       final filas = await Supabase.instance.client
           .from('empresas')
-          .select('nombre, descripcion, categoria_principal, latitud, longitud')
+          .select(
+            'id, nombre, descripcion, categoria_principal, latitud, longitud',
+          )
           .order('nombre');
 
       final negocios = filas
-          .map<Map<String, dynamic>>((fila) => {
-                'name': fila['nombre'],
-                'description': fila['descripcion'],
-                'category_id': fila['categoria_principal'],
-              })
+          .map<Map<String, dynamic>>(
+            (fila) => {
+              'id': fila['id'],
+              'name': fila['nombre'],
+              'description': fila['descripcion'],
+              'category_id': fila['categoria_principal'],
+            },
+          )
           .toList();
 
       final marcadores = filas
           .where((fila) => fila['latitud'] != null && fila['longitud'] != null)
-          .map<Marker>((fila) => Marker(
-                point: LatLng(
-                  (fila['latitud'] as num).toDouble(),
-                  (fila['longitud'] as num).toDouble(),
-                ),
-                width: 36,
-                height: 36,
-                child: const Icon(Icons.storefront, color: XoloyColors.canyonRust),
-              ))
+          .map<Marker>(
+            (fila) => Marker(
+              point: LatLng(
+                (fila['latitud'] as num).toDouble(),
+                (fila['longitud'] as num).toDouble(),
+              ),
+              width: 36,
+              height: 36,
+              child: const Icon(
+                Icons.storefront,
+                color: XoloyColors.canyonRust,
+              ),
+            ),
+          )
           .toList();
+
+      final categorias =
+          negocios
+              .map((negocio) => negocio['category_id'] as String?)
+              .whereType<String>()
+              .where((categoria) => categoria.isNotEmpty)
+              .toSet()
+              .toList()
+            ..sort();
 
       if (mounted) {
         setState(() {
           _nearbyBusinesses = negocios;
           _markers = marcadores;
+          _filtros = ['Todos', ...categorias];
           _loading = false;
         });
       }
     } catch (e) {
       debugPrint('Error cargando negocios desde Supabase: $e');
       if (mounted) {
-        setState(() { _loading = false; });
+        setState(() {
+          _loading = false;
+        });
       }
     }
   }
@@ -139,8 +190,22 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: const [
-              Text('9:41', style: TextStyle(color: XoloyColors.desertBloom, fontSize: 12, fontWeight: FontWeight.w500)),
-              Text('Tu zona', style: TextStyle(color: XoloyColors.desertBloom, fontSize: 12, fontWeight: FontWeight.w500)),
+              Text(
+                '9:41',
+                style: TextStyle(
+                  color: XoloyColors.desertBloom,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              Text(
+                'Tu zona',
+                style: TextStyle(
+                  color: XoloyColors.desertBloom,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -155,7 +220,10 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                     color: XoloyColors.desertOasis,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.arrow_back, color: XoloyColors.paintedMesa),
+                  child: const Icon(
+                    Icons.arrow_back,
+                    color: XoloyColors.paintedMesa,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -177,13 +245,31 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
               color: XoloyColors.desertBloom.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const TextField(
-              style: TextStyle(color: XoloyColors.desertBloom),
+            child: TextField(
+              controller: _buscadorController,
+              onChanged: (valor) => setState(() => _consulta = valor),
+              style: const TextStyle(color: XoloyColors.desertBloom),
               decoration: InputDecoration(
                 hintText: 'Buscar negocio o producto...',
-                hintStyle: TextStyle(color: XoloyColors.desertOasis),
-                contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                hintStyle: const TextStyle(color: XoloyColors.desertOasis),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 border: InputBorder.none,
+                suffixIcon: _consulta.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Limpiar búsqueda',
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: XoloyColors.desertOasis,
+                        ),
+                        onPressed: () {
+                          _buscadorController.clear();
+                          setState(() => _consulta = '');
+                        },
+                      ),
               ),
             ),
           ),
@@ -200,25 +286,32 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: _filters.length,
+        itemCount: _filtros.length,
         itemBuilder: (context, index) {
-          final isSelected = _selectedFilterIndex == index;
+          final filtro = _filtros[index];
+          final isSelected = _filtroActivo == filtro;
           return GestureDetector(
-            onTap: () => setState(() => _selectedFilterIndex = index),
+            onTap: () => setState(() => _filtroActivo = filtro),
             child: Container(
               margin: const EdgeInsets.only(right: 8),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
-                color: isSelected ? XoloyColors.canyonRust : XoloyColors.tarjetaClara,
+                color: isSelected
+                    ? XoloyColors.canyonRust
+                    : XoloyColors.tarjetaClara,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isSelected ? XoloyColors.canyonRust : XoloyColors.desertLichen,
+                  color: isSelected
+                      ? XoloyColors.canyonRust
+                      : XoloyColors.desertLichen,
                 ),
               ),
               child: Text(
-                _filters[index],
+                filtro,
                 style: TextStyle(
-                  color: isSelected ? XoloyColors.desertBloom : XoloyColors.paintedMesa,
+                  color: isSelected
+                      ? XoloyColors.desertBloom
+                      : XoloyColors.paintedMesa,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                 ),
               ),
@@ -253,7 +346,9 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
     return SizedBox(
       height: MediaQuery.of(context).size.height * 0.30,
       child: _userLocation == null
-          ? const Center(child: CircularProgressIndicator(color: XoloyColors.canyonRust))
+          ? const Center(
+              child: CircularProgressIndicator(color: XoloyColors.canyonRust),
+            )
           : FlutterMap(
               options: MapOptions(
                 initialCenter: _userLocation!,
@@ -275,6 +370,9 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
   }
 
   Widget _buildBusinessList() {
+    final negocios = _negociosFiltrados;
+    final hayBusqueda = _consulta.trim().isNotEmpty || _filtroActivo != 'Todos';
+
     return Expanded(
       child: Container(
         color: XoloyColors.desertBloom,
@@ -294,22 +392,32 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
             ),
             Expanded(
               child: _loading
-                  ? const Center(child: CircularProgressIndicator(color: XoloyColors.canyonRust))
-                  : _nearbyBusinesses.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'No se encontraron negocios cercanos.',
-                            style: TextStyle(color: XoloyColors.grisXolo),
-                          ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.only(left: 16, right: 16, bottom: 80),
-                          itemCount: _nearbyBusinesses.length,
-                          itemBuilder: (context, index) {
-                            final business = _nearbyBusinesses[index];
-                            return _buildBusinessCard(business);
-                          },
-                        ),
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: XoloyColors.canyonRust,
+                      ),
+                    )
+                  : negocios.isEmpty
+                  ? Center(
+                      child: Text(
+                        hayBusqueda
+                            ? 'Sin resultados para «${_consulta.trim()}».'
+                            : 'No se encontraron negocios cercanos.',
+                        style: const TextStyle(color: XoloyColors.grisXolo),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.only(
+                        left: 16,
+                        right: 16,
+                        bottom: 80,
+                      ),
+                      itemCount: negocios.length,
+                      itemBuilder: (context, index) {
+                        final business = negocios[index];
+                        return _buildBusinessCard(business);
+                      },
+                    ),
             ),
           ],
         ),
@@ -318,116 +426,137 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
   }
 
   Widget _buildBusinessCard(Map<String, dynamic> business) {
+    final empresaId = business['id'] as String?;
     final logoUrl = business['logo_url'];
     final name = business['name'] ?? 'Negocio';
     final desc = business['description'] ?? 'Descripción no disponible';
     final category = business['category_id'] ?? 'Categoría';
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: XoloyColors.tarjetaClara,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: XoloyColors.desertLichen, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: XoloyColors.adobeRidge.withValues(alpha: 0.08),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: XoloyColors.desertBloom,
-              borderRadius: BorderRadius.circular(12),
-              image: logoUrl != null
-                  ? DecorationImage(image: NetworkImage(logoUrl), fit: BoxFit.cover)
+    return GestureDetector(
+      onTap: empresaId == null
+          ? null
+          : () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => NegocioScreen(empresaId: empresaId),
+              ),
+            ),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: XoloyColors.tarjetaClara,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: XoloyColors.desertLichen, width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: XoloyColors.adobeRidge.withValues(alpha: 0.08),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: XoloyColors.desertBloom,
+                borderRadius: BorderRadius.circular(12),
+                image: logoUrl != null
+                    ? DecorationImage(
+                        image: NetworkImage(logoUrl),
+                        fit: BoxFit.cover,
+                      )
+                    : null,
+              ),
+              child: logoUrl == null
+                  ? const Icon(
+                      Icons.storefront,
+                      color: XoloyColors.canyonRust,
+                      size: 30,
+                    )
                   : null,
             ),
-            child: logoUrl == null
-                ? const Icon(Icons.storefront, color: XoloyColors.canyonRust, size: 30)
-                : null,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: XoloyColors.textoOscuro,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  desc,
-                  style: const TextStyle(
-                    color: XoloyColors.grisXolo,
-                    fontSize: 12,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: XoloyColors.sunbakedClay.withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    category,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
                     style: const TextStyle(
-                      color: XoloyColors.paintedMesa,
-                      fontSize: 10,
                       fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: XoloyColors.textoOscuro,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    desc,
+                    style: const TextStyle(
+                      color: XoloyColors.grisXolo,
+                      fontSize: 12,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: XoloyColors.sunbakedClay.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      category,
+                      style: const TextStyle(
+                        color: XoloyColors.paintedMesa,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: const [
+                Text(
+                  '180 m',
+                  style: TextStyle(
+                    color: XoloyColors.paintedMesa,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Row(
+                  children: [
+                    Text(
+                      '4.8',
+                      style: TextStyle(
+                        color: XoloyColors.sagebrush,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Icon(Icons.star, color: XoloyColors.sagebrush, size: 14),
+                  ],
                 ),
               ],
             ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: const [
-              Text(
-                '180 m',
-                style: TextStyle(
-                  color: XoloyColors.paintedMesa,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              SizedBox(height: 4),
-              Row(
-                children: [
-                  Text(
-                    '4.8',
-                    style: TextStyle(
-                      color: XoloyColors.sagebrush,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Icon(Icons.star, color: XoloyColors.sagebrush, size: 14),
-                ],
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -446,11 +575,33 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatScreen()));
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ChatScreen()),
+          );
         },
         backgroundColor: XoloyColors.canyonRust,
         child: const Icon(Icons.smart_toy, color: XoloyColors.desertBloom),
       ),
     );
   }
+}
+
+/// Quita acentos y pasa a minúsculas para comparar la búsqueda con el texto
+/// que ve el usuario (mismo criterio que Home Usuario).
+String _sinTildes(String texto) {
+  const acentos = <String, String>{
+    'á': 'a',
+    'é': 'e',
+    'í': 'i',
+    'ó': 'o',
+    'ú': 'u',
+    'ü': 'u',
+    'ñ': 'n',
+  };
+  final salida = StringBuffer();
+  for (final letra in texto.toLowerCase().split('')) {
+    salida.write(acentos[letra] ?? letra);
+  }
+  return salida.toString();
 }

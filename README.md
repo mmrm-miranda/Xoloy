@@ -2,6 +2,18 @@
 
 Base web en Flutter derivada de `negocios_locales`, limpiada y adaptada para ejecutarse en navegador (sin carpetas ni plugins exclusivos de móvil/escritorio).
 
+## Negocios de ejemplo (demo)
+
+El proyecto de Supabase ya tiene 3 negocios reales cargados (no inventados en el cliente) para que cualquiera pueda probar la app de punta a punta desde Modo Usuario → "Explorar" → "Cerca de ti":
+
+| Negocio | Categoría | Productos |
+|---|---|---|
+| **Café Xolo** | Cafetería | Latte de olla ($55), Americano ($42), Concha de vainilla ($28) |
+| **Mercado La Milpa** | Abarrotes | Canasta de temporada ($95), Miel de abeja 500 ml ($120) |
+| **Tacos del Barrio** | Restaurante | Taco al pastor ($22), Taco de setas ($28), Agua de jamaica ($25) |
+
+Búscalos por nombre (ej. "tacos") en el buscador de "Cerca de ti", o filtra por categoría. Al entrar a un negocio puedes **chatear con Xolito** para armar un pedido de su catálogo real y mandarlo por WhatsApp (ver [lib/screens/negocio](lib/screens/negocio)). Esquema y seed completos en [supabase/migrations](supabase/migrations) (ya aplicados al proyecto real).
+
 ## Requisitos
 
 - Flutter SDK (`>= 3.11.1` de Dart) con soporte Web habilitado (`flutter config --enable-web`)
@@ -29,6 +41,7 @@ El cliente **no** habla con Gemini: `lib/config/asistente_service.dart` llama a 
 
 - `POST /api/asistente/chat` con `{ "intent": "chat_general" | "registro_negocio", "mensajes": [{ "rol", "texto" }] }` → `{ respuesta, datosNegocio }`.
 - `GET /api/asistente/estado` → `{ disponible, intents }`.
+- `POST /api/empresas/:empresaId/asistente` con `{ "mensaje", "carrito": [{ "productoId", "cantidad" }] }` → `{ respuesta, itemsSugeridos, totalEstimado, catalogo }`. Es el chat de pedido de un negocio específico: busca por palabra clave en SU catálogo real (no usa Gemini, es el que arma el carrito en [`PedidoChatScreen`](lib/screens/negocio/pedido_chat_screen.dart)).
 - Los prompts viven en el servidor y dependen del `intent`: el cliente nunca envía instrucciones de sistema.
 - Límites por defecto: 15 mensajes por minuto por IP, 300 al día por IP y 1000 al día en total.
 - Errores con mensaje amable para la persona: 400 (solicitud inválida), 429 (demasiado rápido), 502 (falla del proveedor) y 503 (asistente apagado, también cuando falta `ASISTENTE_API_URL`).
