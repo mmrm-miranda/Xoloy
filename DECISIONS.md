@@ -5,6 +5,13 @@ borran: si algo se reemplaza, se agrega una nueva que referencia la anterior.
 
 ---
 
+## 2026-12-16 — Los formularios de registro se comparten entre la pantalla con switch y las rutas viejas
+
+- **Decisión:** la lógica de registro (controladores, validación, guardado, geolocación) vive en widgets compartidos `RegistroUsuarioContenido` y `RegistroNegocioContenido`, montados por tres marcos: `RegisterScreen` (panel dividido con switch usuario/tienda), `RegisterUsuarioScreen` y `RegisterBusinessScreen` (las rutas que sigue usando Perfil).
+- **Alternativas:** duplicar la lógica dentro de la pantalla nueva / unificar todo en una sola pantalla y borrar las viejas.
+- **Motivo:** un solo lugar para el guardado sin duplicar código, y sin cambiar el flujo de Perfil, que navega a las rutas viejas. La opción unificada habría obligado a tocar `perfil_screen.dart` fuera del alcance pedido.
+- **Propuesta:** usuario (aprobó conservar las pantallas viejas y compartir la lógica); implementación del equipo.
+
 ## 2026-12-14 — El `.env` deja de empaquetarse en el build web
 
 - **Decisión:** las variables del cliente se inyectan con `--dart-define` / `--dart-define-from-file` y el `.env` ya no se declara como asset.
