@@ -8,8 +8,13 @@ import 'env.dart';
 
 /// Intención con la que se le habla al asistente del backend.
 enum IntentAsistente {
-  /// Conversación general sobre la app y los negocios de la comunidad.
+  /// Conversación general sobre la app y los negocios de la comunidad,
+  /// hablando con un comprador.
   chatGeneral('chat_general'),
+
+  /// Conversación general, pero hablando con el dueño/encargado de un
+  /// negocio: ayuda a vender, no a comprar.
+  chatTienda('chat_tienda'),
 
   /// Recopilar los datos necesarios para registrar un negocio.
   registroNegocio('registro_negocio');

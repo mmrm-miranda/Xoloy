@@ -1493,7 +1493,7 @@ _ModoXolito _modoXolito(_SeccionTienda seccion) {
 void _abrirChatXolito(BuildContext context) {
   Navigator.push(
     context,
-    MaterialPageRoute(builder: (_) => const ChatScreen()),
+    MaterialPageRoute(builder: (_) => const ChatScreen(modoTienda: true)),
   );
 }
 

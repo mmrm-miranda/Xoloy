@@ -15,7 +15,7 @@ const mensajeChat = z
   .strict();
 const cuerpoChat = z
   .object({
-    intent: z.enum(['chat_general', 'registro_negocio']).default('chat_general'),
+    intent: z.enum(['chat_general', 'chat_tienda', 'registro_negocio']).default('chat_general'),
     mensajes: z.array(mensajeChat).min(1).max(20),
   })
   .strict()
@@ -33,7 +33,7 @@ const limitarChat = crearRateLimit({
 });
 
 router.get('/asistente/estado', (_req, res) => {
-  res.json({ disponible: estaDisponible(), intents: ['chat_general', 'registro_negocio'] });
+  res.json({ disponible: estaDisponible(), intents: ['chat_general', 'chat_tienda', 'registro_negocio'] });
 });
 
 router.post('/asistente/chat', limitarChat, async (req, res) => {

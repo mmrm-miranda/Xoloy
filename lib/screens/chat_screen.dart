@@ -4,7 +4,13 @@ import '../core/theme/xoloy_colors.dart';
 import 'mapa_usuario/mapa_usuario_screen.dart';
 
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key});
+  /// true = Xolito habla como ayudante de negocio (Modo Tienda); false
+  /// (por defecto) = habla como ayudante de compras (Modo Usuario). Decide
+  /// tanto el prompt que usa el backend ([IntentAsistente]) como los accesos
+  /// rápidos que se muestran aquí.
+  final bool modoTienda;
+
+  const ChatScreen({super.key, this.modoTienda = false});
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -34,7 +40,9 @@ class _ChatScreenState extends State<ChatScreen> {
         .toList();
 
     final resultado = await AsistenteService().responder(
-      intent: IntentAsistente.chatGeneral,
+      intent: widget.modoTienda
+          ? IntentAsistente.chatTienda
+          : IntentAsistente.chatGeneral,
       mensajes: historial,
     );
 
@@ -104,7 +112,9 @@ class _ChatScreenState extends State<ChatScreen> {
         children: [
           Expanded(
             child: _messages.isEmpty
-                ? _buildEmptyState(color)
+                ? (widget.modoTienda
+                      ? _buildEmptyStateTienda(color)
+                      : _buildEmptyState(color))
                 : ListView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.symmetric(
@@ -184,6 +194,64 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Widget _buildEmptyStateTienda(Color color) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.storefront_outlined,
+            size: 64,
+            color: color.withValues(alpha: 0.4),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            '¿En qué te ayudo con tu negocio?',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Elige una idea o escribe tu pregunta.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: XoloyColors.grisXolo, fontSize: 14),
+          ),
+          const SizedBox(height: 24),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            alignment: WrapAlignment.center,
+            children: [
+              _buildActivityButton(
+                color,
+                Icons.inventory_2_outlined,
+                'Cargar productos',
+                'agregar o editar productos de mi catálogo en el punto de venta',
+              ),
+              _buildActivityButton(
+                color,
+                Icons.qr_code_rounded,
+                'Cobrar con QR',
+                'cobrar a un cliente con el QR de CoDi',
+              ),
+              _buildActivityButton(
+                color,
+                Icons.receipt_long_outlined,
+                'Mis ventas',
+                'entender el estado de mis ventas y cobros',
+              ),
+              _buildActivityButton(
+                color,
+                Icons.help_outline,
+                'Dudas generales',
+                'entender cómo funciona Xoloy para vender',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildActivityButton(
     Color color,
     IconData icon,
@@ -248,7 +316,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 fontSize: 14,
               ),
             ),
-            if (!msg.isUser) ...[
+            if (!msg.isUser && !widget.modoTienda) ...[
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
