@@ -7,6 +7,7 @@ import '../../core/providers/perfil_provider.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/xoloy_colors.dart';
 import '../../core/widgets/xoloy_perfil_card.dart';
+import '../register/widgets/panel_ilustracion.dart';
 
 /// Mi perfil: la tarjeta con giro 3D de la cuenta activa.
 ///
@@ -14,6 +15,10 @@ import '../../core/widgets/xoloy_perfil_card.dart';
 /// Modo Usuario la persona. Si no hay nada guardado en este dispositivo se
 /// ofrece el registro en vez de dejar la pantalla vacía. Ningún dato se pide
 /// al backend: todo vive en las preferencias locales.
+///
+/// Mismo panel dividido que Registro y Login: a la izquierda la ilustración
+/// del modo, a la derecha el contenido de perfil. El corte de 720 px decide
+/// si van en fila o apilados.
 class PerfilScreen extends ConsumerWidget {
   const PerfilScreen({super.key});
 
@@ -35,17 +40,87 @@ class PerfilScreen extends ConsumerWidget {
         ).copyWith(textScaler: TextScaler.linear(getTextScale(letraGrande))),
         child: SafeArea(
           top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: esTienda
-                    ? _CuerpoNegocio(negocio: negocio, ref: ref)
-                    : _CuerpoUsuario(usuario: usuario),
-              ),
-            ),
+          child: LayoutBuilder(
+            builder: (context, limits) {
+              // Mismo corte de 720 que RegisterScreen y LoginScreen.
+              final esAncho = limits.maxWidth >= 720;
+
+              final panel = PanelIlustracion(
+                asset: esTienda
+                    ? 'assets/almacen_t.png'
+                    : 'assets/principal_u.png',
+                titulo: esTienda ? 'Tu tienda en Xoloy' : 'Tu cuenta en Xoloy',
+                descripcion: esTienda
+                    ? 'Consulta tu negocio y decide si quieres recibir '
+                        'reservas y adelantos.'
+                    : 'Revisa tu folio, tus datos y tus preferencias en un '
+                        'solo lugar.',
+                iconoRespaldo: esTienda
+                    ? Icons.storefront_outlined
+                    : Icons.person_outline_rounded,
+                compacto: !esAncho,
+              );
+
+              final contenido = _ContenidoPerfil(
+                esTienda: esTienda,
+                usuario: usuario,
+                negocio: negocio,
+                ref: ref,
+              );
+
+              if (esAncho) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(flex: 4, child: panel),
+                    Expanded(flex: 6, child: contenido),
+                  ],
+                );
+              }
+
+              // Angosto: la ilustración se apila arriba en modo compacto y el
+              // contenido ocupa el resto con su propio scroll (mismo armazón
+              // que LoginScreen angosto).
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  panel,
+                  Expanded(child: contenido),
+                ],
+              );
+            },
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lado derecho del panel dividido: el contenido de perfil con su propio
+/// scroll y el mismo ancho máximo de 520 que ya usaba la pantalla suelta.
+class _ContenidoPerfil extends StatelessWidget {
+  final bool esTienda;
+  final PerfilUsuario? usuario;
+  final PerfilNegocio? negocio;
+  final WidgetRef ref;
+
+  const _ContenidoPerfil({
+    required this.esTienda,
+    required this.usuario,
+    required this.negocio,
+    required this.ref,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: esTienda
+              ? _CuerpoNegocio(negocio: negocio, ref: ref)
+              : _CuerpoUsuario(usuario: usuario),
         ),
       ),
     );
@@ -286,9 +361,14 @@ class _EstadoVacio extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           ElevatedButton(
+            // Siempre al panel dividido (`/registro`): el modo inicial del
+            // interruptor lo decide la ruta con `arguments`, así el visitante
+            // llega con "Registrarme como tienda" apagado y la tienda con él
+            // encendido.
             onPressed: () => Navigator.pushNamed(
               context,
-              esTienda ? AppRoutes.registroNegocio : AppRoutes.registroUsuario,
+              AppRoutes.registro,
+              arguments: esTienda,
             ),
             style: ElevatedButton.styleFrom(
               // El tema usa Size.fromHeight(52), que en un ancho acotado
