@@ -2,21 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/accesibilidad_provider.dart';
 import '../../core/theme/xoloy_colors.dart';
-import '../register_business/widgets/registro_negocio_contenido.dart';
 import '../register_usuario/widgets/registro_usuario_contenido.dart';
 import 'widgets/panel_ilustracion.dart';
+import 'widgets/panel_tienda_fija.dart';
 import 'widgets/register_header.dart';
 import 'widgets/textos_registro.dart';
 
 /// Registro en panel dividido: a la izquierda la ilustración del modo elegido
 /// (alebrije de usuario o kawaii de tienda) y, sobre el fondo de color, el
-/// formulario a la derecha.
+/// contenido a la derecha.
 ///
 /// El interruptor "Registrarme como tienda" cambia DOS cosas a la vez en la
-/// misma pantalla, sin navegar: la ilustración del panel y el formulario.
+/// misma pantalla, sin navegar: la ilustración del panel y el contenido
+/// derecho — el formulario de usuario, o el panel de confirmación de la
+/// tienda fija ([PanelTiendaFija]), que registra directo con "Café Xolo"
+/// sin pedir datos.
 class RegisterScreen extends ConsumerStatefulWidget {
-  /// true = abre ya en modo tienda (switch encendido, formulario de negocio);
-  /// false (por defecto) = abre en modo usuario, como siempre.
+  /// true = abre ya en modo tienda (switch encendido, con el panel de la
+  /// tienda fija); false (por defecto) = abre en modo usuario, como siempre.
   ///
   /// Quien decide el valor inicial es quien navega: PerfilScreen lo pasa con
   /// el modo que el usuario trae puesto; desde Login no se pasa nada.
@@ -29,7 +32,7 @@ class RegisterScreen extends ConsumerStatefulWidget {
 }
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
-  /// true = modo tienda: ilustración kawaii y formulario de negocio.
+  /// true = modo tienda: ilustración kawaii y panel de la tienda fija.
   ///
   /// Arranca con el modo que pidió quien navegó ([RegisterScreen.esTienda]).
   bool _esTienda = false;
@@ -40,20 +43,21 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _esTienda = widget.esTienda;
   }
 
-  /// Llaves de los dos formularios. Con ellas se le pregunta al formulario
+  /// Llave del formulario de usuario. Con ella se le pregunta al formulario
   /// montado si quedó algo escrito, justo antes de descartarlo al cambiar
-  /// de modo (el de negocio y el de usuario nunca conviven en pantalla).
+  /// de modo. El lado de tienda ya no monta formulario: el panel de la
+  /// tienda fija no recibe datos que se puedan perder.
   final _claveUsuario = GlobalKey<RegistroUsuarioContenidoState>();
-  final _claveNegocio = GlobalKey<RegistroNegocioContenidoState>();
 
-  /// Cambia de modo (usuario ↔ tienda). Si el formulario que se va a
-  /// descartar tiene datos escritos, pide confirmación antes de borrarlo;
-  /// si está vacío, cambia directo.
+  /// Cambia de modo (usuario ↔ tienda). Si el formulario de usuario que se
+  /// va a descartar tiene datos escritos, pide confirmación antes de
+  /// borrarlo; si está vacío (o el cambio viene desde el panel de tienda),
+  /// cambia directo.
   Future<void> _cambiarModo(bool esTienda) async {
-    // Se revisa el formulario ACTUAL: es el que se perdería con el cambio.
-    final hayDatos = _esTienda
-        ? (_claveNegocio.currentState?.hayDatosEscritos ?? false)
-        : (_claveUsuario.currentState?.hayDatosEscritos ?? false);
+    // Solo el formulario de usuario puede tener datos que se perderían. Si
+    // está desmontado (cambio de vuelta desde la tienda fija), no hay nada
+    // que confirmar.
+    final hayDatos = _claveUsuario.currentState?.hayDatosEscritos ?? false;
 
     if (hayDatos) {
       final confirmado = await _confirmarCambioDeModo();
@@ -139,7 +143,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       esTienda: _esTienda,
                       onCambioModo: _cambiarModo,
                       claveUsuario: _claveUsuario,
-                      claveNegocio: _claveNegocio,
                     );
 
                     if (esAncho) {
@@ -175,18 +178,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 }
 
-// ── Lado derecho: interruptor + formulario activo ──────────────────────────────
+// ── Lado derecho: interruptor + contenido activo ──────────────────────────────
 class _Formulario extends StatelessWidget {
   final bool esTienda;
   final ValueChanged<bool> onCambioModo;
   final GlobalKey<RegistroUsuarioContenidoState> claveUsuario;
-  final GlobalKey<RegistroNegocioContenidoState> claveNegocio;
 
   const _Formulario({
     required this.esTienda,
     required this.onCambioModo,
     required this.claveUsuario,
-    required this.claveNegocio,
   });
 
   @override
@@ -215,10 +216,10 @@ class _Formulario extends StatelessWidget {
             ),
             Expanded(
               child: esTienda
-                  ? RegistroNegocioContenido(
-                      key: claveNegocio,
-                      pie: const _SeguirComoVisitante(),
-                    )
+                  // Con el switch encendido ya no se pide el formulario de
+                  // negocio: se muestra el panel que registra directo con la
+                  // tienda fija de la base de datos.
+                  ? PanelTiendaFija(pie: const _SeguirComoVisitante())
                   : RegistroUsuarioContenido(
                       key: claveUsuario,
                       pie: const _SeguirComoVisitante(),

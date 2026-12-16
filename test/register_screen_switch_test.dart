@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xoloy/core/providers/tienda_fija_provider.dart';
 import 'package:xoloy/screens/register/register_screen.dart';
 import 'package:xoloy/screens/register/widgets/panel_ilustracion.dart';
+import 'package:xoloy/screens/register/widgets/panel_tienda_fija.dart';
 
+import 'support/tienda_fija_fake.dart';
 import 'support/xoloy_test_harness.dart';
 
 /// Regresión del switch "Registrarme como tienda" del panel dividido.
 ///
 /// Un solo interruptor debe cambiar DOS cosas a la vez en la misma pantalla,
 /// sin navegar: la ilustración del panel izquierdo (`principal_u.png` ↔
-/// `almacen_t.png`) y el formulario derecho (usuario ↔ negocio). Si alguna de
-/// las dos se queda atrás, o si la pantalla llega a navegar al cambiar de
-/// modo, estos tests fallan.
+/// `almacen_t.png`) y el contenido derecho (formulario de usuario ↔ panel de
+/// la tienda fija [PanelTiendaFija], que registra directo con "Café Xolo"
+/// sin formulario). Si alguna de las dos se queda atrás, o si la pantalla
+/// llega a navegar al cambiar de modo, estos tests fallan.
 void main() {
   /// Interruptor de modo. No se puede buscar con `find.byType(Switch)` a
   /// secas: en modo usuario hay OTRO switch en pantalla, el de "Letra
@@ -37,10 +41,16 @@ void main() {
     return (imagen.image as AssetImage).assetName;
   }
 
-  Future<void> montar(WidgetTester tester) async {
+  Future<void> montar(WidgetTester tester, {TiendaFijaRepository? repo}) async {
     await fijarViewport(tester, const Size(1440, 900));
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: RegisterScreen())),
+      ProviderScope(
+        overrides: [
+          tiendaFijaRepositoryProvider
+              .overrideWithValue(repo ?? const TiendaFijaFake()),
+        ],
+        child: const MaterialApp(home: RegisterScreen()),
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -101,12 +111,18 @@ void main() {
         findsNothing,
         reason: 'El botón de entrar a la tienda no debe verse en modo usuario.',
       );
+      expect(
+        find.byType(PanelTiendaFija),
+        findsNothing,
+        reason: 'El panel de la tienda fija no debe estar montado en modo '
+            'usuario.',
+      );
     },
   );
 
   testWidgets(
     'activar el switch cambia la ilustración a almacen_t.png y muestra el '
-    'formulario de negocio (sin navegar)',
+    'panel de la tienda fija (sin navegar)',
     (tester) async {
       await montar(tester);
 
@@ -130,30 +146,46 @@ void main() {
         reason: 'El encabezado debe cambiar al hablar del negocio.',
       );
       expect(
-        find.text('Nombre del negocio'),
+        find.byType(PanelTiendaFija),
         findsOneWidget,
-        reason: 'El formulario de negocio debe ocupar el lugar del de usuario.',
+        reason: 'Con el switch encendido debe montarse el panel de la tienda '
+            'fija en lugar del formulario de usuario.',
       );
       expect(
-        find.text('¿Normalmente tienes reservas y adelantos?'),
+        find.text(tiendaFijaDeEjemplo.nombre),
         findsOneWidget,
-        reason: 'La pregunta de reservas del formulario de negocio debe estar '
-            'montada.',
+        reason: 'El panel debe mostrar la tienda que devolvió el repositorio '
+            '(en tests, la del fake).',
       );
       expect(
-        find.text('Probar la Tienda Demo'),
+        find.text(tiendaFijaDeEjemplo.categoria),
         findsOneWidget,
-        reason: 'El botón demo de la barra de acciones debe verse en modo '
+        reason: 'El panel también pinta la categoría de la tienda del repo.',
+      );
+      expect(
+        find.widgetWithText(ElevatedButton, 'Entrar a mi tienda'),
+        findsOneWidget,
+        reason: 'El botón principal del panel debe estar montado en modo '
             'tienda.',
       );
       expect(
-        find.text('Entrar a mi tienda'),
-        findsOneWidget,
-        reason: 'El botón principal de la barra de acciones de negocio debe '
-            'verse en modo tienda.',
+        find.text('Nombre del negocio'),
+        findsNothing,
+        reason: 'El formulario de negocio ya no existe en esta pantalla: el '
+            'modo tienda usa el panel fijo.',
       );
-
-      // El formulario de usuario desapareció de la MISMA pantalla.
+      expect(
+        find.text('¿Normalmente tienes reservas y adelantos?'),
+        findsNothing,
+        reason: 'La pregunta de reservas era del formulario de negocio, que '
+            'ya no se monta en RegisterScreen.',
+      );
+      expect(
+        find.text('Probar la Tienda Demo'),
+        findsNothing,
+        reason: 'La barra de acciones de negocio (demo) tampoco pertenece al '
+            'panel de la tienda fija.',
+      );
       expect(
         find.text('Nombre o apodo'),
         findsNothing,
@@ -164,7 +196,7 @@ void main() {
         find.text('Guardar y empezar'),
         findsNothing,
         reason: 'El botón de guardar de usuario no debe quedar detrás del '
-            'formulario de negocio.',
+            'panel de tienda.',
       );
       expect(
         find.text('Crea tu perfil'),
@@ -178,6 +210,40 @@ void main() {
         findsOneWidget,
         reason: 'Cambiar de modo no debe navegar: debe seguir montada la '
             'misma RegisterScreen.',
+      );
+    },
+  );
+
+  testWidgets(
+    'en modo tienda, si el repo falla el panel muestra el aviso de error '
+    '(no crashea)',
+    (tester) async {
+      await montar(tester, repo: const TiendaFijaQueFalla());
+
+      await tester.tap(switchModoTienda());
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byType(PanelTiendaFija),
+        findsOneWidget,
+        reason: 'Aunque la consulta falle, el panel debe seguir montado.',
+      );
+      expect(
+        find.text(mensajeErrorTiendaFija),
+        findsOneWidget,
+        reason: 'Con el repo en error el panel debe mostrar su aviso, no '
+            'explotar.',
+      );
+      expect(
+        find.widgetWithText(ElevatedButton, 'Entrar a mi tienda'),
+        findsOneWidget,
+        reason: 'El botón sigue disponible para reintentar la consulta.',
+      );
+      expect(
+        find.byType(RegisterScreen),
+        findsOneWidget,
+        reason: 'El error no debe provocar navegación ni desmontar la '
+            'pantalla.',
       );
     },
   );
@@ -201,6 +267,12 @@ void main() {
       await tester.tap(switchModoTienda());
       await tester.pumpAndSettle();
 
+      expect(
+        find.byType(AlertDialog),
+        findsNothing,
+        reason: 'El lado de tienda no tiene datos que perder: al volver a '
+            'usuario no debe pedirse confirmación.',
+      );
       expect(
         tester.widget<Switch>(switchModoTienda()).value,
         isFalse,
@@ -228,9 +300,10 @@ void main() {
         reason: 'El encabezado debe volver a hablar del usuario.',
       );
       expect(
-        find.text('Nombre del negocio'),
+        find.byType(PanelTiendaFija),
         findsNothing,
-        reason: 'El formulario de negocio debe desmontarse al apagar.',
+        reason: 'El panel de la tienda fija debe desmontarse al apagar el '
+            'switch.',
       );
       expect(
         find.text('Probar la Tienda Demo'),
