@@ -19,12 +19,16 @@ class PagoPedidoScreen extends StatefulWidget {
     required this.nombreNegocio,
     required this.items,
     required this.total,
+    this.origen = 'web',
   });
 
   final String empresaId;
   final String nombreNegocio;
   final List<ItemPedido> items;
   final double total;
+
+  /// 'web' (cliente pidiendo) o 'pos' (negocio cobrando en el momento).
+  final String origen;
 
   @override
   State<PagoPedidoScreen> createState() => _PagoPedidoScreenState();
@@ -77,6 +81,7 @@ class _PagoPedidoScreenState extends State<PagoPedidoScreen> {
           )
           .toList(),
       concepto: 'Pedido en ${widget.nombreNegocio}',
+      origen: widget.origen,
     );
 
     if (!mounted) return;

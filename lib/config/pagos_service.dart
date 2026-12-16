@@ -82,10 +82,16 @@ class PagosService {
   /// Genera un QR CoDi real para [empresaId] con [items] (cada uno
   /// `{productoId, cantidad}`; el backend vuelve a cotizar contra su propio
   /// catálogo, nunca confía en un precio que mande el cliente).
+  ///
+  /// [origen] distingue venta web (cliente pidiendo) de POS (negocio
+  /// cobrando en el momento) para las finanzas del negocio; usa el mismo
+  /// endpoint público que la venta web porque `/api/pos/cobrar` requiere
+  /// sesión autenticada, que todavía no existe (fase de autenticación).
   Future<ResultadoQr?> generarQr({
     required String empresaId,
     required List<Map<String, dynamic>> items,
     String? concepto,
+    String origen = 'web',
   }) async {
     if (!estaConfigurado) return null;
     final client = http.Client();
@@ -98,7 +104,7 @@ class PagosService {
               'empresaId': empresaId,
               'items': items,
               if (concepto != null) 'concepto': concepto,
-              'origen': 'web',
+              'origen': origen,
             }),
           )
           .timeout(_timeout);

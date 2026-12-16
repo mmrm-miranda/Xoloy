@@ -10,6 +10,7 @@ import '../../core/widgets/pago_confirmado.dart';
 import '../../core/widgets/xoloy_footer.dart';
 import '../../core/widgets/xoloy_header.dart';
 import '../../core/widgets/xoloy_sidebar.dart';
+import '../chat_screen.dart';
 import '../recommendations/recommendations_screen.dart';
 
 /// Inicio en Modo Tienda: resumen del día y secciones operativas (Almacén,
@@ -51,9 +52,9 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
   /// revisar cómo se ve su catálogo desde la perspectiva de Usuario. No es
   /// el mapa de negocios (ese no aplica en Modo Tienda, ver [XoloySidebar]).
   void _verComoCliente(BuildContext context) => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const RecommendationsScreen()),
-      );
+    context,
+    MaterialPageRoute(builder: (_) => const RecommendationsScreen()),
+  );
 
   void _cambiarAModoUsuario(BuildContext context) {
     ref.read(modoTiendaProvider.notifier).setUsuario();
@@ -165,7 +166,7 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
             const SizedBox(width: 12),
           ],
           FloatingActionButton.extended(
-            onPressed: () => Navigator.pushNamed(context, AppRoutes.pagos),
+            onPressed: () => Navigator.pushNamed(context, AppRoutes.pos),
             // Del tema (no fijo a canyonRust): en Modo Tienda el acento es
             // paintedMesa, ver XoloyTheme.tienda.
             backgroundColor: Theme.of(context).colorScheme.primary,
@@ -1486,9 +1487,14 @@ _ModoXolito _modoXolito(_SeccionTienda seccion) {
   return _ModoXolito.oculto;
 }
 
-// TODO(asistente): abrir el chat de Xolito cuando exista la pantalla.
-void _mostrarAvisoXolito(BuildContext context, String mensaje) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensaje)));
+/// Abre el chat general de Xolito: ayuda con dudas del negocio, de
+/// productos/pedidos y del uso de la plataforma (mismo asistente que usa
+/// Modo Usuario, sin contexto de un negocio específico todavía).
+void _abrirChatXolito(BuildContext context) {
+  Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => const ChatScreen()),
+  );
 }
 
 /// Badge de Xolito: imagen + "Xolito" en modo completo, un círculo pequeño
@@ -1583,7 +1589,7 @@ class _XolitoBadge extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           customBorder: const StadiumBorder(),
-          onTap: () => _mostrarAvisoXolito(context, mensaje),
+          onTap: () => _abrirChatXolito(context),
           child: Container(
             height: lado,
             decoration: BoxDecoration(
