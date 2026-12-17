@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../config/pagos_service.dart';
 import '../../core/theme/xoloy_colors.dart';
 import '../../core/providers/accesibilidad_provider.dart';
 import '../../core/providers/empresa_activa_provider.dart';
@@ -1307,21 +1307,9 @@ Widget _filaAgenda({required _Tramo tramo, required _EventoAgenda evento}) {
 //  5) VENTAS Y WHATSAPP
 // ════════════════════════════════════════════════════════════════════════════
 
+/// Solo para el resumen del día ([_ResumenDia]): el detalle real de ventas
+/// vive en [_SeccionVentas], que lee `pedidos` de Supabase.
 enum _EstadoVenta { cotizada, pagada, pendientePago }
-
-extension on _EstadoVenta {
-  String get etiqueta => switch (this) {
-    _EstadoVenta.cotizada => 'Cotizada',
-    _EstadoVenta.pagada => 'Pagada',
-    _EstadoVenta.pendientePago => 'Pendiente de pago',
-  };
-
-  Color get color => switch (this) {
-    _EstadoVenta.cotizada => XoloyColors.paintedMesa,
-    _EstadoVenta.pagada => XoloyColors.sagebrush,
-    _EstadoVenta.pendientePago => XoloyColors.sunbakedClay,
-  };
-}
 
 class _Venta {
   final String folio;
@@ -1367,43 +1355,100 @@ const _ventas = <_Venta>[
 bool get _hayEntregaDelDia =>
     _entregas.any((e) => e.estado != _EstadoEntrega.entregada);
 
-/// Arma el enlace de WhatsApp con el resumen de la venta ya codificado para
-/// URL. No se abre con `url_launcher` (no está aprobado): se copia al
-/// portapapeles y el negocio lo pega donde quiera.
-// TODO(whatsapp): abrir con url_launcher cuando se apruebe la dependencia.
-String _construirEnlaceWhatsApp(_Venta venta) {
-  final mensaje =
-      'Hola ${venta.cliente}, tu venta con folio ${venta.folio} por '
-      '${formatearPesos(venta.total)} está "${venta.estado.etiqueta}". '
-      '¡Gracias por tu compra en Xoloy!';
-  return 'https://wa.me/${venta.telefono}?text=${Uri.encodeComponent(mensaje)}';
-}
-
-String _formatearTelefono(String digitos) {
-  if (digitos.length != 12) return digitos;
-  return '+${digitos.substring(0, 2)} ${digitos.substring(2, 4)} '
-      '${digitos.substring(4, 8)} ${digitos.substring(8, 12)}';
-}
-
-class _SeccionVentas extends StatelessWidget {
+/// Ventas reales del negocio elegido en [empresaActivaProvider]: lee
+/// `pedidos` a través del backend (esa tabla no tiene política pública de
+/// lectura en Supabase, a diferencia del catálogo). Sin cliente/teléfono
+/// -`pedidos` no los guarda, no hay cuentas de usuario todavía- así que no
+/// hay botón de WhatsApp como en la fila de ejemplo.
+class _SeccionVentas extends ConsumerStatefulWidget {
   final _Tramo tramo;
   const _SeccionVentas({required this.tramo});
 
   @override
+  ConsumerState<_SeccionVentas> createState() => _SeccionVentasState();
+}
+
+class _SeccionVentasState extends ConsumerState<_SeccionVentas> {
+  String? _empresaCargada;
+  List<VentaReal> _ventasReales = [];
+  bool _cargando = false;
+
+  Future<void> _cargar(String empresaId) async {
+    setState(() => _cargando = true);
+    final ventas = await PagosService().listarVentas(empresaId);
+    if (!mounted) return;
+    setState(() {
+      _ventasReales = ventas;
+      _empresaCargada = empresaId;
+      _cargando = false;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final empresa = ref.watch(empresaActivaProvider);
+
+    if (empresa == null) {
+      return const Center(
+        child: Text(
+          'Elige un negocio desde "Cambiar a Modo Tienda" para ver sus '
+          'ventas.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: XoloyColors.grisXolo),
+        ),
+      );
+    }
+
+    if (_empresaCargada != empresa.id && !_cargando) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _cargar(empresa.id));
+    }
+
+    if (_cargando) {
+      return const Center(
+        child: CircularProgressIndicator(color: XoloyColors.canyonRust),
+      );
+    }
+
+    if (_ventasReales.isEmpty) {
+      return const Center(
+        child: Text(
+          'Este negocio todavía no tiene ventas registradas.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: XoloyColors.grisXolo),
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final v in _ventas)
+        for (final v in _ventasReales)
           Expanded(
-            child: _filaVenta(tramo: tramo, venta: v),
+            child: _filaVentaReal(tramo: widget.tramo, venta: v),
           ),
       ],
     );
   }
 }
 
-Widget _filaVenta({required _Tramo tramo, required _Venta venta}) {
+(String, Color) _estadoVentaReal(String estado) => switch (estado) {
+  'pagado' => ('Pagado', XoloyColors.sagebrush),
+  'entregado' => ('Entregado', XoloyColors.paintedMesa),
+  'cancelado' => ('Cancelado', XoloyColors.canyonRust),
+  _ => ('Pendiente de pago', XoloyColors.sunbakedClay),
+};
+
+String _formatearFechaCorta(DateTime fecha) {
+  final local = fecha.toLocal();
+  final dia = local.day.toString().padLeft(2, '0');
+  final mes = local.month.toString().padLeft(2, '0');
+  final hora = local.hour.toString().padLeft(2, '0');
+  final minuto = local.minute.toString().padLeft(2, '0');
+  return '$dia/$mes $hora:$minuto';
+}
+
+Widget _filaVentaReal({required _Tramo tramo, required VentaReal venta}) {
+  final (textoEstado, colorEstado) = _estadoVentaReal(venta.estado);
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
     decoration: BoxDecoration(
@@ -1422,7 +1467,7 @@ Widget _filaVenta({required _Tramo tramo, required _Venta venta}) {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                venta.cliente,
+                venta.numRef ?? venta.id.substring(0, 8),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -1432,7 +1477,7 @@ Widget _filaVenta({required _Tramo tramo, required _Venta venta}) {
                 ),
               ),
               Text(
-                venta.folio,
+                venta.origen == 'pos' ? 'Punto de venta' : 'Pedido web',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -1446,7 +1491,7 @@ Widget _filaVenta({required _Tramo tramo, required _Venta venta}) {
         Expanded(
           flex: 2,
           child: Text(
-            _formatearTelefono(venta.telefono),
+            _formatearFechaCorta(venta.creadoEn),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -1458,7 +1503,7 @@ Widget _filaVenta({required _Tramo tramo, required _Venta venta}) {
         Expanded(
           flex: 1,
           child: Text(
-            formatearPesos(venta.total),
+            formatearPesos(venta.totalMxn),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -1469,58 +1514,10 @@ Widget _filaVenta({required _Tramo tramo, required _Venta venta}) {
           ),
         ),
         const SizedBox(width: 8),
-        _ChipEstado(
-          texto: venta.estado.etiqueta,
-          color: venta.estado.color,
-          tramo: tramo,
-        ),
-        const SizedBox(width: 8),
-        _BotonCopiarWhatsApp(venta: venta),
+        _ChipEstado(texto: textoEstado, color: colorEstado, tramo: tramo),
       ],
     ),
   );
-}
-
-class _BotonCopiarWhatsApp extends StatelessWidget {
-  final _Venta venta;
-  const _BotonCopiarWhatsApp({required this.venta});
-
-  Future<void> _copiar(BuildContext context) async {
-    final enlace = _construirEnlaceWhatsApp(venta);
-    await Clipboard.setData(ClipboardData(text: enlace));
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Enlace de WhatsApp copiado')));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Copiar enlace de WhatsApp',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => _copiar(context),
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 40, minHeight: 36),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: XoloyColors.sagebrush.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: XoloyColors.sagebrush, width: 1.2),
-            ),
-            child: const Icon(
-              Icons.link_rounded,
-              size: 18,
-              color: XoloyColors.sagebrush,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 // ════════════════════════════════════════════════════════════════════════════

@@ -36,6 +36,18 @@ router.get('/pedidos/:pedidoId/estado', async (req, res) => {
   if (!result.rowCount) return notFound(res); res.json(result.rows[0]);
 });
 
+// Ventas reales de un negocio para la sección "Ventas" del POS. Pública (no
+// requireAuth) por la misma razón que el resto del catálogo: todavía no hay
+// registro/auth real contra Supabase (ver DECISIONS.md, Pendientes conocidos).
+router.get('/empresas/:empresaId/pedidos', async (req, res) => {
+  const empresaId = z.string().uuid().parse(req.params.empresaId);
+  const result = await query(
+    'SELECT id,origen,total_mxn,estado,num_ref,creado_en,pagado_en FROM pedidos WHERE empresa_id=$1 ORDER BY creado_en DESC LIMIT 50',
+    [empresaId],
+  );
+  res.json(result.rows);
+});
+
 // Protegido: solo un usuario autenticado puede cobrar desde el POS. Nota: por
 // ahora solo confirma QUIÉN es (requireAuth), no que ese usuario sea dueño de
 // `empresaId` — falta la tabla usuarios↔empresas (fase de auth con roles).

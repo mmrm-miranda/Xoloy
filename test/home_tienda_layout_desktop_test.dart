@@ -106,7 +106,9 @@ void main() {
         await irA('Entregas', find.text('Rosa Elena Pérez'));
         await irA('Adelantos', find.text('USR-1042'));
         await irA('Agenda', find.text('Mañana'));
-        await irA('Ventas', find.text('V-00231'));
+        // Ventas ahora lee pedidos reales del negocio elegido en
+        // empresaActivaProvider; sin ninguno elegido muestra el aviso.
+        await irA('Ventas', find.textContaining('Elige un negocio'));
 
         // 5. Sidebar vertical presente, a todo el alto, en vez del footer
         // horizontal (que a este ancho ya no aplica).

@@ -62,6 +62,41 @@ class EstadoPedido {
   );
 }
 
+/// Un pedido real de un negocio, para la sección "Ventas" del POS. No trae
+/// nombre/teléfono del cliente porque `pedidos` no los guarda (no hay
+/// cuentas de usuario todavía): solo lo que el propio pedido sabe de sí
+/// mismo.
+class VentaReal {
+  const VentaReal({
+    required this.id,
+    required this.origen,
+    required this.totalMxn,
+    required this.estado,
+    required this.creadoEn,
+    this.numRef,
+  });
+
+  final String id;
+
+  /// 'web' | 'pos'.
+  final String origen;
+  final double totalMxn;
+
+  /// 'pendiente_pago' | 'pagado' | 'cancelado' | 'entregado'.
+  final String estado;
+  final String? numRef;
+  final DateTime creadoEn;
+
+  factory VentaReal.fromJson(Map<String, dynamic> json) => VentaReal(
+    id: json['id'] as String,
+    origen: json['origen'] as String,
+    totalMxn: (json['total_mxn'] as num).toDouble(),
+    estado: json['estado'] as String,
+    numRef: json['num_ref'] as String?,
+    creadoEn: DateTime.parse(json['creado_en'] as String),
+  );
+}
+
 /// Cliente del cobro real (CoDi vía Pey) en el backend. Nunca lanza: regresa
 /// null en cualquier falla y deja el detalle solo en el log, igual que
 /// [AsistenteService].
@@ -140,6 +175,31 @@ class PagosService {
     } catch (error) {
       debugPrint('PAGOS_ERROR consultarEstado: $error');
       return null;
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Últimos pedidos reales de [empresaId], para la sección "Ventas" del
+  /// POS. Regresa `[]` (no null) si falló, para que la pantalla muestre
+  /// "sin ventas" en vez de un estado de error distinto al de lista vacía.
+  Future<List<VentaReal>> listarVentas(String empresaId) async {
+    if (!estaConfigurado) return [];
+    final client = http.Client();
+    try {
+      final response = await client
+          .get(Uri.parse('$_baseUrl/api/empresas/$empresaId/pedidos'))
+          .timeout(_timeout);
+      if (response.statusCode != 200) return [];
+      final cuerpo = jsonDecode(utf8.decode(response.bodyBytes));
+      if (cuerpo is! List) return [];
+      return cuerpo
+          .cast<Map<String, dynamic>>()
+          .map(VentaReal.fromJson)
+          .toList();
+    } catch (error) {
+      debugPrint('PAGOS_ERROR listarVentas: $error');
+      return [];
     } finally {
       client.close();
     }
