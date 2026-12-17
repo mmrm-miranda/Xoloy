@@ -74,3 +74,4 @@ borran: si algo se reemplaza, se agrega una nueva que referencia la anterior.
 
 - Rotar las claves que llegaron a estar publicadas (Gemini, Pey, Google OAuth, Maps, ORS y la contraseña de Supabase) y republicar el sitio.
 - El campo `details` que devuelve zod en los `400` viene en inglés; si la interfaz llega a mostrarlo, hay que traducirlo.
+- Los endpoints de alta/edición de catálogo (`POST`/`PATCH /api/empresas/:id/productos`, `/categorias`) no tienen `requireAuth`: cualquiera puede editar el catálogo de cualquier negocio, no solo el que seleccionó en el POS. Es la misma raíz que la falta de registro/auth real (Fase 3); decisión del usuario (2026-12-16): dejarlo así para el hackathon y resolverlo junto con Fase 3, no antes.
