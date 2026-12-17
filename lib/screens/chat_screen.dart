@@ -10,7 +10,13 @@ class ChatScreen extends StatefulWidget {
   /// rápidos que se muestran aquí.
   final bool modoTienda;
 
-  const ChatScreen({super.key, this.modoTienda = false});
+  /// En qué sección de Modo Tienda estaba el negocio al abrir el chat
+  /// ('almacen', 'ventas', 'entregas', 'adelantos', 'agenda'; ignorado si
+  /// [modoTienda] es false). Decide cuál acceso rápido se ofrece primero,
+  /// para no dar siempre el mismo orden sin importar desde dónde se abrió.
+  final String? seccionTienda;
+
+  const ChatScreen({super.key, this.modoTienda = false, this.seccionTienda});
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -221,35 +227,51 @@ class _ChatScreenState extends State<ChatScreen> {
             runSpacing: 12,
             alignment: WrapAlignment.center,
             children: [
-              _buildActivityButton(
-                color,
-                Icons.inventory_2_outlined,
-                'Cargar productos',
-                'agregar o editar productos de mi catálogo en el punto de venta',
-              ),
-              _buildActivityButton(
-                color,
-                Icons.qr_code_rounded,
-                'Cobrar con QR',
-                'cobrar a un cliente con el QR de CoDi',
-              ),
-              _buildActivityButton(
-                color,
-                Icons.receipt_long_outlined,
-                'Mis ventas',
-                'entender el estado de mis ventas y cobros',
-              ),
-              _buildActivityButton(
-                color,
-                Icons.help_outline,
-                'Dudas generales',
-                'entender cómo funciona Xoloy para vender',
-              ),
+              for (final acceso in _accesosRapidosTienda(widget.seccionTienda))
+                _buildActivityButton(color, acceso.$1, acceso.$2, acceso.$3),
             ],
           ),
         ],
       ),
     );
+  }
+
+  /// Los 4 accesos rápidos de Modo Tienda, con el más relevante a [seccion]
+  /// (la sección de la que venía el dueño del negocio al abrir el chat)
+  /// primero: así no se ofrece siempre el mismo orden sin importar desde
+  /// dónde se abrió Xolito.
+  List<(IconData, String, String)> _accesosRapidosTienda(String? seccion) {
+    final accesos = [
+      (
+        Icons.inventory_2_outlined,
+        'Cargar productos',
+        'agregar o editar productos de mi catálogo en el punto de venta',
+      ),
+      (
+        Icons.qr_code_rounded,
+        'Cobrar con QR',
+        'cobrar a un cliente con el QR de CoDi',
+      ),
+      (
+        Icons.receipt_long_outlined,
+        'Mis ventas',
+        'entender el estado de mis ventas y cobros',
+      ),
+      (
+        Icons.help_outline,
+        'Dudas generales',
+        'entender cómo funciona Xoloy para vender',
+      ),
+    ];
+    final indicePrioritario = switch (seccion) {
+      'almacen' => 0,
+      'ventas' => 2,
+      _ => null,
+    };
+    if (indicePrioritario == null) return accesos;
+    final reordenados = [...accesos];
+    reordenados.insert(0, reordenados.removeAt(indicePrioritario));
+    return reordenados;
   }
 
   Widget _buildActivityButton(
@@ -260,8 +282,10 @@ class _ChatScreenState extends State<ChatScreen> {
   ) {
     return ElevatedButton.icon(
       onPressed: () {
-        _controller.text =
-            'Hola, me gustaría $action. ¿Qué lugares o negocios locales me recomiendas?';
+        _controller.text = widget.modoTienda
+            ? 'Hola, necesito ayuda para $action.'
+            : 'Hola, me gustaría $action. ¿Qué lugares o negocios locales '
+                  'me recomiendas?';
         _sendMessage();
       },
       icon: Icon(icon, size: 18),

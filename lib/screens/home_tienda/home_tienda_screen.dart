@@ -164,7 +164,10 @@ class _HomeTiendaScreenState extends ConsumerState<HomeTiendaScreen> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           if (_modoXolito(seccionMostrada) != _ModoXolito.oculto) ...[
-            _XolitoBadge(modo: _modoXolito(seccionMostrada)),
+            _XolitoBadge(
+              modo: _modoXolito(seccionMostrada),
+              seccion: seccionMostrada,
+            ),
             const SizedBox(width: 12),
           ],
           FloatingActionButton.extended(
@@ -1540,13 +1543,16 @@ _ModoXolito _modoXolito(_SeccionTienda seccion) {
   return _ModoXolito.oculto;
 }
 
-/// Abre el chat general de Xolito: ayuda con dudas del negocio, de
-/// productos/pedidos y del uso de la plataforma (mismo asistente que usa
-/// Modo Usuario, sin contexto de un negocio específico todavía).
-void _abrirChatXolito(BuildContext context) {
+/// Abre el chat de Xolito con el ayudante de negocio. Le pasa en qué
+/// sección estaba el dueño del negocio ([seccion]) para que el primer
+/// acceso rápido que ofrezca sea el más relevante ahí (ver
+/// [ChatScreen.seccionTienda]).
+void _abrirChatXolito(BuildContext context, _SeccionTienda seccion) {
   Navigator.push(
     context,
-    MaterialPageRoute(builder: (_) => const ChatScreen(modoTienda: true)),
+    MaterialPageRoute(
+      builder: (_) => ChatScreen(modoTienda: true, seccionTienda: seccion.name),
+    ),
   );
 }
 
@@ -1557,7 +1563,8 @@ void _abrirChatXolito(BuildContext context) {
 /// icono).
 class _XolitoBadge extends StatelessWidget {
   final _ModoXolito modo;
-  const _XolitoBadge({required this.modo});
+  final _SeccionTienda seccion;
+  const _XolitoBadge({required this.modo, required this.seccion});
 
   @override
   Widget build(BuildContext context) {
@@ -1642,7 +1649,7 @@ class _XolitoBadge extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           customBorder: const StadiumBorder(),
-          onTap: () => _abrirChatXolito(context),
+          onTap: () => _abrirChatXolito(context, seccion),
           child: Container(
             height: lado,
             decoration: BoxDecoration(
